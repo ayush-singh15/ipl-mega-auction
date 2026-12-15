@@ -82,6 +82,18 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .ghost.on{border-color:var(--bad);color:var(--bad)}
 .links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
 .links button{background:none;border:1px solid var(--line);font-size:14px;color:var(--mute);min-height:44px}
+.who{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.who span{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;background:var(--card);border:1px solid var(--line);max-width:100%}
+.who span i{width:8px;height:8px;border-radius:50%;flex:none}
+.who span em{font-style:normal;font-size:11.5px;font-weight:700;letter-spacing:.02em}
+.who .in em{color:var(--ok)}
+.who .lead{border-color:var(--gold);background:rgba(227,192,110,.12)}.who .lead em{color:var(--gold)}
+.who .ps{opacity:.55}.who .ps b{text-decoration:line-through}.who .ps em{color:var(--bad)}
+.who .out{opacity:.45}.who .out em{color:var(--mute)}
+.who b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+.passbtn{background:rgba(255,112,112,.12);border:1.5px solid rgba(255,112,112,.65);color:#ffb0b0;font-weight:800}
+.passbtn.on{background:var(--bad);border-color:var(--bad);color:#2a0b0b}
+.hostbtn{width:100%;margin-top:14px;background:none;border:1px dashed rgba(227,192,110,.5);color:var(--gold);font-weight:700}
 .hostbar{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 .hostbar .hb{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .hostbar .hb button{flex:1 0 auto;min-height:40px;font-size:14px;padding:0 12px}
@@ -190,20 +202,18 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
   <div class="lead" id="lead"></div>
   <div class="say" id="say"></div>
   <div class="tbar" id="tbar"><i id="tfill"></i></div>
+  <div class="who" id="who" aria-label="Who is still bidding"></div>
  </div>
  <div id="bidCtl">
   <button class="bid" id="bNext">Bid</button>
   <div class="jumps" id="jumps"></div>
   <div class="cust hide" id="custRow"><input id="cAmt" type="number" inputmode="decimal" min="0" step="0.05" placeholder="Amount in ₹ Cr"><button id="bCust">Bid</button></div>
-  <div class="row2"><button class="ghost" id="bCustT">Custom amount</button><button class="ghost" id="bPass">Pass</button></div>
+  <div class="row2"><button class="ghost" id="bCustT">Custom amount</button><button class="passbtn" id="bPass">Pass</button></div>
   <div class="status" id="status" aria-live="polite"></div>
  </div>
  <p class="mute small hide" id="watching" style="text-align:center;margin-top:14px">You're watching this auction.</p>
  <div class="links"><button id="openSquad">My squad</button><button id="openTeams">All teams</button></div>
- <div class="hostbar hide" id="hostbar"><div class="meta">Host controls</div>
-  <div class="hb"><button id="hPause">Pause</button><button id="hUndo">Undo bid</button><button id="hUnsold">Unsold</button><button class="pri" id="hSold">Sold</button></div>
-  <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
- </div>
+ <button class="hostbtn hide" id="hostOpen">Host controls</button>
 </section>
 
 <section id="vPick" class="hide">
@@ -246,6 +256,12 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 <div class="sheet hide" id="sheet"><div><div class="hd"><h3 id="shTitle"></h3><button id="shClose">Close</button></div><div id="shBody"></div></div></div>
 <div class="sheet hide" id="nameSheet"><div><div class="hd"><h3>Team name</h3><button id="nmClose">Close</button></div>
  <input type="text" id="nmIn" maxlength="24"><button class="big" id="nmSave">Save</button></div></div>
+<div class="sheet hide" id="hostSheet"><div><div class="hd"><h3>Host controls</h3><button id="hostClose">Close</button></div>
+ <div class="hostbar" style="border:0;margin:0;padding:0">
+  <div class="hb"><button id="hPause">Pause</button><button id="hUndo">Undo bid</button></div>
+  <div class="hb"><button id="hUnsold">Unsold</button><button class="pri" id="hSold">Sold</button></div>
+  <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
+ </div></div></div>
 <div class="flash hide" id="flash"><div><b id="flB"></b><p id="flP"></p></div></div>
 <div class="toast" id="toast" aria-live="assertive"><i></i><b id="toT"></b><span id="toA"></span></div>
 <div class="net hide" id="net">Reconnecting…</div>
@@ -292,7 +308,7 @@ function render(){if(!S)return;
  if(S.phase==='lobby'&&sel.length){sel=[];cap=vc=wk=null;step='pick';try{localStorage.removeItem('ipl-xi-'+ROOM+'-'+pid)}catch(e){}}
  const k=myT();document.documentElement.style.setProperty('--tc',k>=0?S.teams[k].c:'#e3c06e');
  if(k<0&&S.phase==='lobby')return renderJoin();
- if(S.phase!=='auction'){$('toast').classList.remove('show');$('over').classList.add('hide')}
+ if(S.phase!=='auction'){$('toast').classList.remove('show');$('over').classList.add('hide');$('hostSheet').classList.add('hide')}
  if(S.phase==='lobby')return renderLobby();
  if(S.phase==='auction')return renderAuc();
  if(S.phase==='pick')return renderPick();
@@ -353,8 +369,13 @@ function renderAuc(){show('vAuc');const c=S.cur,k=myT(),player=k>=0;
   $('bCust').disabled=!!r0;
   const pd=c.ps.includes(k);$('bPass').classList.toggle('on',pd);$('bPass').textContent=pd?'Passed · undo':'Pass';$('bPass').disabled=c.done||c.lead===k||!room(t)||!running();
   if(Date.now()-statusAt>2500)status('status',r0&&c.lead!==k&&r0!=='Paused'&&r0!=='Gavel is down…'?r0:'','',true)}
+ // who is still in
+ const W=$('who');W.innerHTML='';
+ S.teams.forEach((t,j)=>{if(t.gone)return;const s=document.createElement('span'),i=document.createElement('i'),b=document.createElement('b'),e=document.createElement('em');i.style.background=t.c;b.textContent=t.n+(j===k?' (you)':'');
+  let st='in',lab='In';if(c.lead===j){st='lead';lab='Leading'}else if(c.ps.includes(j)){st='ps';lab='Passed'}else if(!room(t)||t.purse<c.next){st='out';lab='Out'}
+  s.className=st;e.textContent=lab;s.append(i,b,e);W.append(s)});
  // host
- $('hostbar').classList.toggle('hide',!ME.admin);
+ $('hostOpen').classList.toggle('hide',!ME.admin);if(!ME.admin)$('hostSheet').classList.add('hide');
  if(ME.admin){$('hPause').textContent=S.pause.admin?'Resume':'Pause';$('hUndo').disabled=c.done||!c.h;$('hSold').disabled=c.done||c.lead==null;$('hUnsold').disabled=c.done;if(document.activeElement!==$('hT'))$('hT').value=String(S.cfg.t)}
  overlay();flashCheck();toastCheck();tickClock();if(!$('sheet').classList.contains('hide')&&sheetFn)sheetFn()}
 function overlay(){const o=$('over'),B=$('ovB');B.innerHTML='';
@@ -385,10 +406,11 @@ $('bCust').onclick=()=>{const v=parseFloat($('cAmt').value);if(!(v>0)){status('s
  if(a<S.cur.next){status('status',`Minimum is ${fmt(S.cur.next)}`,'bad');return}if(me().purse<a){status('status','Not enough purse','bad');return}
  $('cAmt').value='';$('custRow').classList.add('hide');tap($('bCust'),{t:'bid',m:'abs',a,lot:S.cur.lot},`Bid ${fmt(a)}…`)};
 $('bPass').onclick=()=>{const on=!S.cur.ps.includes(myT());tap($('bPass'),{t:'pass',on,lot:S.cur.lot},on?'Passed':'Back in')};
-$('hPause').onclick=()=>send({t:'host',k:'pause',on:!S.pause.admin});
+$('hostOpen').onclick=()=>$('hostSheet').classList.remove('hide');$('hostClose').onclick=()=>$('hostSheet').classList.add('hide');$('hostSheet').onclick=e=>{if(e.target===$('hostSheet'))$('hostSheet').classList.add('hide')};
+$('hPause').onclick=()=>{send({t:'host',k:'pause',on:!S.pause.admin});$('hostSheet').classList.add('hide')};
 $('hUndo').onclick=()=>send({t:'host',k:'undo'});
-$('hSold').onclick=()=>send({t:'host',k:'sold'});
-$('hUnsold').onclick=()=>send({t:'host',k:'unsold'});
+$('hSold').onclick=()=>{send({t:'host',k:'sold'});$('hostSheet').classList.add('hide')};
+$('hUnsold').onclick=()=>{send({t:'host',k:'unsold'});$('hostSheet').classList.add('hide')};
 $('hT').onchange=()=>send({t:'host',k:'timer',t:+$('hT').value});
 $('hEnd').onclick=()=>{const b=$('hEnd');if(b.dataset.sure){send({t:'host',k:'end'})}else{b.dataset.sure=1;b.textContent='End now?';setTimeout(()=>{delete b.dataset.sure;b.textContent='End auction'},2500)}};
 
