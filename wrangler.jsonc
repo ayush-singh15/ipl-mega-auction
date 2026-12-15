@@ -1,0 +1,10 @@
+{
+  // IPL Mega Auction on Cloudflare Workers (free plan is enough)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ipl-mega-auction",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

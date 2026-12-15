@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070c1f">
+<title>IPL Mega Auction</title>
+<link rel="icon" href="/icon-64.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Minimal TV screen: flat midnight, white ink, one gold accent. Big numbers, few words. */
+:root{color-scheme:dark;--bg:#070c1f;--card:#0e1630;--card2:#141e3e;--line:rgba(255,255,255,.08);--ink:#f3f5fb;--mute:#8b93b0;--gold:#e3c06e;--ok:#5fd3a0;--bad:#ff7070}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.1;overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:600;background:var(--card2)}
+button:hover:not(:disabled){background:#1b2750}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.35;cursor:not-allowed}
+.pri{background:var(--gold);color:#1b1404;font-weight:800}.pri:hover:not(:disabled){background:#efcf85}
+.wrap{max-width:1200px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px)}
+.hide{display:none!important}.mute{color:var(--mute)}.small{font-size:14px}
+.card{background:var(--card);border-radius:20px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+select,input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;font-size:16px;max-width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* setup */
+.setup{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(20px,4vw,56px);align-items:start}
+.brand img{width:min(100%,380px);display:block;margin:0 0 8px;border-radius:24px}
+.join{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding:16px;margin-top:8px}
+.join canvas{width:168px;height:168px;border-radius:12px;background:#fff;display:block}
+.jurl{font-weight:700;color:var(--gold);overflow-wrap:anywhere;font-size:15px}
+.code{font-size:44px;font-weight:800;letter-spacing:.12em;line-height:1}
+.form{padding:clamp(18px,2.4vw,26px);display:grid;gap:14px}
+.step{display:flex;align-items:center;gap:6px}.step b{font-size:26px;width:42px;text-align:center}.step button{width:44px;padding:0;font-size:22px}
+.names{display:grid;gap:8px}
+.trow{display:flex;align-items:center;gap:10px}.trow input{flex:1}
+.own{font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap;display:flex;gap:6px;align-items:center}
+.own.on{color:var(--ok)}.own button{min-height:30px;padding:0 10px;font-size:12.5px}
+.pools{display:flex;flex-wrap:wrap;gap:8px}
+.pools label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:40px;font-weight:600;font-size:15px;cursor:pointer}
+.pools input{accent-color:#e3c06e;width:17px;height:17px}
+.pools label:has(input:checked){border-color:var(--gold)}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.opts label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+@media(max-width:860px){.setup{grid-template-columns:minmax(0,1fr)}.brand img{max-width:220px}}
+
+/* auction */
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.top .grow{flex:1}
+.top h2{font-size:22px}
+.top select{min-height:44px}
+.stage{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;position:relative}
+.lot{padding:clamp(20px,3vw,32px);min-height:250px;display:flex;flex-direction:column;justify-content:center}
+.meta{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700}
+.pname{font-size:clamp(36px,5.4vw,68px);margin:12px 0 6px;text-wrap:balance}
+.bidbox{padding:clamp(18px,2.6vw,28px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.ring{width:96px;height:96px;position:relative}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.amt{font-size:clamp(40px,5vw,64px);font-weight:800;color:var(--gold);line-height:1;letter-spacing:-.02em}
+.lead{font-weight:700;font-size:18px;display:flex;gap:8px;align-items:center;margin-top:8px}
+.say{grid-column:1/-1;color:var(--mute);font-weight:600;min-height:26px}
+.ctl{grid-column:1/-1;display:flex;gap:8px}.ctl button{flex:1}
+.stamp{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:5;background:rgba(7,12,31,.82);border-radius:20px}
+.stamp span{font-size:clamp(70px,12vw,150px);font-weight:800;letter-spacing:-.04em;color:var(--gold);animation:seal .35s ease-out}
+.stamp.un span{color:var(--bad)}
+@keyframes seal{from{transform:scale(1.5);opacity:0}to{transform:none;opacity:1}}
+.jump{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.jump button{min-height:40px;padding:0 14px;font-size:15px}
+.jump button.on{background:var(--gold);color:#1b1404}
+.jump input{width:110px;min-height:40px}
+.jamt{margin-left:auto;font-weight:700;color:var(--gold)}
+.pads{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:14px}
+.padw{display:grid;gap:6px}
+.pad{display:grid;gap:2px;text-align:left;padding:14px 16px;min-height:96px;border-radius:16px;background:var(--card);border-left:4px solid var(--c)}
+.pad .nm{font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pad span{font-size:14px;color:var(--mute)}
+.pad.lead{background:#2a2410;box-shadow:inset 0 0 0 2px var(--gold)}.pad.lead:disabled{opacity:1}.pad.lead span{color:var(--ink)}
+.pass{min-height:34px;font-size:13.5px;border-radius:10px;background:none;border:1px solid var(--line);color:var(--mute)}
+.padw.passed .pad{opacity:.4}.padw.passed .pass{border-color:var(--bad);color:var(--bad)}
+.auc{display:block}
+@media(min-width:1120px){#vAuction.wrap{max-width:1560px}.auc{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+ .side{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow-y:auto}.sqp{grid-template-columns:minmax(0,1fr)!important}}
+.side h3{font-size:18px;margin:18px 0 10px}
+.sqp{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.sqc{padding:12px 14px;border-radius:14px;background:var(--card);border-top:3px solid var(--c)}
+.sqh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.sqh b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sqh span{font-size:14px;color:var(--gold);font-weight:700;white-space:nowrap}
+.sqs{font-size:12.5px;color:var(--mute);margin:2px 0 6px}
+.sqc ol{list-style:none;margin:0;padding:0;font-size:14px;max-height:220px;overflow-y:auto}.sqc li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.sqc li em{font-style:normal;color:var(--mute);font-size:12px;margin-left:4px}.sqc li.new{color:var(--gold)}
+.sqh .ph{font-size:11px;font-weight:700;color:var(--ok);margin-left:6px}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}.lot{min-height:0}}
+
+/* bid announcement */
+.ann{position:fixed;left:50%;top:22px;transform:translate(-50%,-140%);z-index:50;display:flex;align-items:center;gap:18px;padding:16px 28px 16px 22px;border-radius:18px;background:#0b1229;box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 0 0 1px var(--line);transition:transform .28s cubic-bezier(.2,.9,.3,1.2);pointer-events:none;max-width:94vw}
+.ann.show{transform:translate(-50%,0)}
+.ann i{width:6px;align-self:stretch;border-radius:4px;background:var(--c)}
+.ann b{font-size:clamp(20px,2.4vw,30px);font-weight:800;text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ann span{font-size:clamp(28px,3.4vw,44px);font-weight:800;color:var(--gold);white-space:nowrap}
+
+/* dialogs */
+dialog{background:#0b1229;color:var(--ink);border:0;border-radius:20px;width:min(940px,94vw);max-height:86vh;padding:22px;box-shadow:0 40px 90px #000}
+dialog::backdrop{background:rgba(0,0,10,.7)}
+.plist{list-style:none;margin:12px 0 0;padding:0}.plist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.plist li .st{margin-left:auto;font-size:14px;font-weight:600;color:var(--mute)}.plist li .st.on{color:var(--ok)}
+.plist button{min-height:32px;padding:0 12px;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.tc{padding:16px;border-radius:16px;background:var(--card);border-top:3px solid var(--c)}
+.tc h3{font-size:20px}.tc ul{list-style:none;margin:8px 0 0;padding:0;font-size:14.5px}.tc li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.tc h4{margin:12px 0 2px;font-size:13px;color:var(--gold);text-transform:uppercase;letter-spacing:.05em}.tc .bench li{color:var(--mute)}
+.tg{font-size:10.5px;font-weight:800;background:var(--gold);color:#1b1404;border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:middle}
+
+/* pick */
+.pkrows{display:grid;gap:8px;max-width:860px;margin-top:16px}
+.pkrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:14px;padding:12px 16px;background:var(--card)}
+.pkrow b{font-size:17px}.pkrow .mute{flex:1}.pkrow.done{box-shadow:inset 0 0 0 1px var(--ok)}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-weight:700;font-size:14px;color:var(--mute)}
+.pill.good{border-color:rgba(95,211,160,.5);color:var(--ok)}.pill.bad{border-color:rgba(255,112,112,.5);color:var(--bad)}
+.pkcols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.pkcols{grid-template-columns:minmax(0,1fr)}}
+.pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.pkh{grid-column:1/-1;font-size:13px;margin:10px 0 0;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.pk{display:grid;gap:2px;text-align:left;padding:10px 14px;min-height:64px;border-radius:12px;background:var(--card)}
+.pk b{font-size:15.5px}.pk span{font-size:13px;color:var(--mute)}
+.pk.on{background:#2a2410;box-shadow:inset 0 0 0 1px var(--gold)}.pk.on b::after{content:" ✓";color:var(--gold)}
+.ordp{padding:14px;position:sticky;top:12px}
+.od{list-style:none;margin:8px 0 0;padding:0}
+.od li{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px;background:var(--card2);border-radius:12px}
+.od .grip{cursor:grab;color:var(--mute);font-size:18px;padding:4px 6px;touch-action:none;user-select:none}
+.od .no{font-weight:800;width:44px;line-height:1.05}.od .no small{display:block;font-size:9.5px;color:var(--gold);letter-spacing:.04em}
+.od .nm{flex:1;font-weight:600}.od .nm small{color:var(--mute);font-weight:500}
+.od .tags{display:flex;gap:5px}.od .tags button{min-height:30px;padding:0 9px;font-size:12.5px;border-radius:8px;background:var(--card)}
+.od .tags button.on{background:var(--gold);color:#1b1404}
+.od li.dragging{position:fixed;z-index:60;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.od li.slot{background:none;border:1px dashed var(--line)}
+.err{color:var(--bad);font-weight:600;margin:0}
+
+/* results */
+.champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:18px}
+.champ{border-radius:20px;padding:20px 22px;background:var(--card);display:grid;gap:2px}
+.champ:first-child{background:var(--gold);color:#1b1404}.champ b{font-size:clamp(28px,4vw,44px);font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.champ span:first-child{font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.05em}
+.scroll{overflow-x:auto}
+.cmp{width:100%;border-collapse:collapse;font-size:15px;min-width:640px;margin-top:6px}.cmp th,.cmp td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}.cmp th{color:var(--mute);font-size:13px;font-weight:700}
+.cmp .n{text-align:right;font-variant-numeric:tabular-nums}.cmp tr.top td{color:var(--gold);font-weight:700}
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:18px 0}
+.aw{border-radius:16px;padding:14px 16px;background:var(--card)}.aw b{display:block;font-size:19px;margin:2px 0}.aw span:first-child{color:var(--gold);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+.sect{font-size:20px;margin:26px 0 8px}
+</style>
+</head>
+<body>
+
+<section id="vSetup" class="wrap">
+ <div class="setup">
+  <div class="brand">
+   <h1 class="sr">IPL Mega Auction</h1>
+   <img src="/logo.jpg" alt="IPL Mega Auction">
+   <div class="join card hide" id="joinBox">
+    <canvas class="qr" width="336" height="336" aria-label="QR code for phones to join"></canvas>
+    <div><div class="meta">Room</div><div class="code" id="roomCode">····</div><div class="jurl small" id="jUrl"></div><div class="small mute" id="jAlt"></div></div>
+   </div>
+   <p class="small mute hide" id="netMsg"></p>
+  </div>
+  <form class="form card" id="fSetup">
+   <div class="row"><h2>Teams</h2><div class="step"><button type="button" id="tMinus" aria-label="Fewer teams">−</button><b id="tN">4</b><button type="button" id="tPlus" aria-label="More teams">+</button></div></div>
+   <div class="names" id="names"></div>
+   <div class="pools"><label><input type="checkbox" id="cRet" checked>Retained</label><label><input type="checkbox" id="cAuc" checked>Auction list</label><label><input type="checkbox" id="cLeg" checked>Legends</label><span class="small mute" id="pCount" style="align-self:center"></span></div>
+   <div class="opts">
+    <label>Purse<select id="cPurse"><option value="2500">₹25 Cr</option><option value="5000">₹50 Cr</option><option value="7500">₹75 Cr</option><option value="12000" selected>₹120 Cr</option></select></label>
+    <label>Squad size<select id="cMax"><option>5</option><option>8</option><option selected>11</option><option>15</option><option>25</option></select></label>
+    <label>Overseas<select id="cOs"><option value="99" selected>No limit</option><option>4</option><option>6</option><option>8</option></select></label>
+    <label>Timer<select id="cT"><option value="0">Off</option><option value="5">5 sec</option><option value="10" selected>10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select></label>
+    <label>Order<select id="cOrd"><option value="shuffle" selected>Shuffle</option><option value="star">Marquee first</option><option value="sets">By role</option></select></label>
+   </div>
+   <button class="pri" type="submit" style="min-height:56px;font-size:18px">Start auction</button>
+   <button class="hide" type="button" id="bResume">Resume saved auction</button>
+  </form>
+ </div>
+</section>
+
+<section id="vAuction" class="wrap hide">
+ <div class="auc"><div>
+  <div class="top"><h2 id="aRound">Lot</h2><span class="grow mute small" id="aSet"></span>
+   <select id="aT" aria-label="Timer"><option value="0">Timer off</option><option value="5">5s</option><option value="10">10s</option><option value="15">15s</option><option value="20">20s</option><option value="30">30s</option></select>
+   <button id="bPause">Pause</button><button id="bMute">Sound on</button><button id="bPhones">Phones</button><button id="bEnd">Finish</button></div>
+  <div class="stage">
+   <div class="lot card"><div class="meta" id="lMeta"></div><h1 class="pname" id="lName"></h1><div class="mute" id="lBase"></div></div>
+   <div class="bidbox card">
+    <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/><circle id="rArc" cx="60" cy="60" r="52" fill="none" stroke="#e3c06e" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.7"/></svg><b id="rNum"></b></div>
+    <div><div class="meta" id="bLbl">Opening bid</div><div class="amt" id="bAmt"></div><div class="lead" id="bLead"></div></div>
+    <div class="say" id="say" aria-live="polite"></div>
+    <div class="ctl"><button id="bUndo">Undo bid</button><button id="bUnsold">Unsold</button><button class="pri" id="bHammer">Sold</button></div>
+   </div>
+   <div class="stamp hide" id="stamp"><span>Sold</span></div>
+  </div>
+  <div class="jump" id="jump"><button type="button" data-j="0">Next</button><button type="button" data-j="50">+50 L</button><button type="button" data-j="100">+1 Cr</button><button type="button" data-j="200">+2 Cr</button><button type="button" data-j="500">+5 Cr</button><button type="button" data-j="1000">+10 Cr</button><input id="jC" type="number" min="0" step="0.05" placeholder="₹ Cr" aria-label="Custom amount in crore"><span class="jamt" id="jAmt"></span></div>
+  <div class="pads" id="pads"></div>
+  <p class="small mute" style="margin-top:14px">Keys 1–9, 0 bid for teams 1–10 · Space pauses</p>
+  <button id="bUndoSale" class="hide" style="margin-top:6px">Undo last sale</button>
+ </div>
+ <aside class="side"><h3>Squads</h3><div class="sqp" id="sqp"></div></aside></div>
+</section>
+
+<section id="vPick" class="wrap hide">
+ <h1>Playing XI</h1>
+ <div id="pkBoard">
+  <p class="mute">Teams pick on their phones. Teams without a phone can pick here.</p>
+  <div class="pkrows" id="pkRows"></div>
+  <div class="row" style="justify-content:flex-start;margin-top:16px"><button class="pri" id="pkGo">Show results</button></div>
+ </div>
+ <div id="pkEdit" class="hide">
+  <p id="pkWho" style="font-size:19px;font-weight:600;margin:10px 0 0"></p>
+  <div class="pills"><span id="pkCount" class="pill"></span><span id="pkKeep" class="pill"></span><span id="pkOs" class="pill"></span></div>
+  <p class="err hide" id="pkErr" role="alert"></p>
+  <div class="pkcols">
+   <div class="pkgrid" id="pkList"></div>
+   <div class="ordp card"><div class="row"><h3 style="font-size:17px">Batting order</h3><button id="pkAuto" style="min-height:36px;font-size:14px">Auto</button></div>
+    <p class="small mute" style="margin:4px 0 0">Drag ⋮⋮ to reorder · tap C, VC, WK</p>
+    <ol class="od" id="pkOrder"></ol><p class="small" id="pkHint" style="color:var(--gold);margin:6px 0 0"></p>
+    <div class="row" style="justify-content:flex-start;margin-top:12px"><button id="pkBack">Back</button><button id="pkClear">Clear</button><button class="pri" id="pkLock">Lock XI</button></div></div>
+  </div>
+ </div>
+</section>
+
+<section id="vRes" class="wrap hide">
+ <h1>Results</h1><p class="mute" id="rSum"></p>
+ <div class="champs" id="champs"></div>
+ <h2 class="sect">Playing XI comparison</h2>
+ <div class="scroll"><table class="cmp" id="cmp"></table></div>
+ <div class="awards" id="awards"></div>
+ <div class="grid" id="resGrid"></div>
+ <div class="row" style="margin-top:20px;justify-content:flex-start"><button class="pri" id="bCopy">Copy results</button><button id="bNew">New auction</button></div>
+</section>
+
+<div class="ann" id="ann" aria-live="assertive"><i></i><b id="annT"></b><span id="annA"></span></div>
+
+<dialog id="dPhones"><div class="row"><h2>Phones</h2><button id="bPhClose">Close</button></div>
+ <div class="join" style="padding:0;margin-top:14px"><canvas class="qr" width="336" height="336" aria-label="QR code for phones to join"></canvas><div><div class="meta">Room</div><div class="code" id="roomCode2">····</div><div class="jurl small" id="jUrl2"></div></div></div>
+ <ul class="plist" id="plist"></ul></dialog>
+<dialog id="dSquads"><div class="row"><h2>Squads</h2><button id="bClose">Close</button></div><div class="grid" id="sqGrid" style="margin-top:14px"></div></dialog>
+
+<script src="/qr.js"></script>
+<script>
+{
+const RAW="Karun Nair|IND|BAT|75;Deepak Hooda|IND|AR|75;Rahul Tripathi|IND|WK|75;Akash Deep|IND|BOWL|100;Avesh Khan|IND|BOWL|200;Deepak Chahar|IND|BOWL|200;Jaydev Unadkat|IND|BOWL|100;Tushar Deshpande|IND|BOWL|100;Kuldeep Sen|IND|BOWL|75;Shivam Mavi|IND|BOWL|75;Umran Malik|IND|BOWL|75;Umesh Yadav|IND|BOWL|100;Bevon Jacobs|NZ|BAT|200;Daryl Mitchell|NZ|BAT|200;Jake Fraser-McGurk|AUS|BAT|200;Pathum Nissanka|SL|BAT|75;Shimron Hetmyer|WI|BAT|200;Sineth Jayawardena|SL|BAT|75;Ben Stokes|ENG|AR|200;Dian Forrester|SA|AR|75;Duan Jansen|SA|AR|100;Nathan Smith|NZ|AR|100;Rachin Ravindra|NZ|AR|200;Shamar Springer|WI|AR|75;Wanindu Hasaranga|SL|AR|200;Connor Esterhuizen|SA|WK|75;Kusal Mendis|SL|WK|100;Shai Hope|WI|WK|200;Anrich Nortje|SA|BOWL|200;Matheesha Pathirana|SL|BOWL|200;Trent Boult|NZ|BOWL|200;Allah Mohammad Ghazanfar|AFG|BOWL|150;Arab Gul|AFG|BOWL|75;Maheesh Theekshana|SL|BOWL|100;Mujeeb Ur Rahman|AFG|BOWL|200;Dan Lawrence|ENG|AR|200;James Coles|ENG|AR|75;Keemo Paul|WI|AR|150;Michael Bracewell|NZ|AR|200;Nikhil Chaudhary|AUS|AR|100;Tom Curran|ENG|AR|200;Wiaan Mulder|SA|AR|200;Will Sutherland|AUS|AR|75;Mahli Beardman|AUS|BOWL|200;Riley Meredith|AUS|BOWL|150;Shamar Joseph|WI|BOWL|75;Sonny Baker|ENG|BOWL|200;Spencer Johnson|AUS|BOWL|200;Daniel Sams|AUS|AR|150;David Wiese|SA|AR|150;Matthew Forde|WI|AR|125;Mohammad Nabi|AFG|AR|100;Nqobani Mokoena|SA|AR|75;Roston Chase|WI|AR|75;Adam Milne|NZ|BOWL|200;Blessing Muzarabani|ZIM|BOWL|75;Dilshan Madushanka|SL|BOWL|75;Fazalhaq Farooqi|AFG|BOWL|200;Gerald Coetzee|SA|BOWL|200;Ottneil Baartman|SA|BOWL|100;Will O'Rourke|NZ|BOWL|200;Chris Green|AUS|AR|75;Dunith Wellalage|SL|AR|100;Eathan Bosch|SA|AR|75;Jason Smith|SA|AR|75;Zak Foulkes|NZ|AR|100;Billy Stanlake|AUS|BOWL|125;Dushmantha Chameera|SL|BOWL|100;Kwena Maphaka|SA|BOWL|75;Lizaad Williams|SA|BOWL|75;Matthew Fisher|NZ|BOWL|100;Blair Tickner|NZ|BOWL|100;Jayden Seales|WI|BOWL|150;Matthew Potts|ENG|BOWL|75;Reece Topley|ENG|BOWL|75;Richard Gleeson|ENG|BOWL|150";
+const LEG="MS Dhoni|IND|WK;Suresh Raina|IND|BAT;AB de Villiers|SA|BAT;Chris Gayle|WI|BAT;Sachin Tendulkar|IND|BAT;Virender Sehwag|IND|BAT;Yuvraj Singh|IND|AR;Gautam Gambhir|IND|BAT;Rahul Dravid|IND|BAT;Sourav Ganguly|IND|BAT;Robin Uthappa|IND|WK;Ambati Rayudu|IND|BAT;Harbhajan Singh|IND|BOWL;Anil Kumble|IND|BOWL;Zaheer Khan|IND|BOWL;Amit Mishra|IND|BOWL;Ravichandran Ashwin|IND|BOWL;Lasith Malinga|SL|BOWL;Shane Warne|AUS|BOWL;Dale Steyn|SA|BOWL;Dwayne Bravo|WI|AR;Kieron Pollard|WI|AR;Andre Russell|WI|AR;Jacques Kallis|SA|AR;Shane Watson|AUS|AR;Adam Gilchrist|AUS|WK;Brendon McCullum|NZ|WK;Matthew Hayden|AUS|BAT;Kevin Pietersen|ENG|BAT;David Warner|AUS|BAT;Faf du Plessis|SA|BAT;Muttiah Muralitharan|SL|BOWL";
+const RET="CSK|Akeal Hosein|WI|BOWL|80;CSK|Anshul Kamboj|IND|BOWL|77;CSK|Ayush Mhatre|IND|BAT|78;CSK|Dewald Brevis|SA|BAT|82;CSK|Gurjapneet Singh|IND|BOWL|70;CSK|Jack Edwards|AUS|AR|72;CSK|Jamie Overton|ENG|AR|76;CSK|Kartik Sharma|IND|WK|72;CSK|Liam Livingstone|ENG|AR|82;CSK|Mukesh Choudhary|IND|BOWL|72;CSK|Noor Ahmad|AFG|BOWL|86;CSK|Rahul Chahar|IND|BOWL|76;CSK|Ramakrishna Ghosh|IND|AR|68;CSK|Ruturaj Gaikwad|IND|BAT|87;CSK|Sanju Samson|IND|WK|88;CSK|Sarfaraz Khan|IND|BAT|74;CSK|Shivam Dube|IND|AR|85;CSK|Shreyas Gopal|IND|BOWL|72;CSK|Urvil Patel|IND|WK|72;DC|Ashutosh Sharma|IND|BAT|80;DC|Auqib Nabi|IND|AR|74;DC|Axar Patel|IND|AR|89;DC|David Miller|SA|BAT|84;DC|KL Rahul|IND|WK|90;DC|Kyle Jamieson|NZ|BOWL|78;DC|Lungi Ngidi|SA|BOWL|80;DC|Madhav Tiwari|IND|AR|68;DC|Mukesh Kumar|IND|BOWL|76;DC|Prithvi Shaw|IND|BAT|75;DC|Rishabh Pant|IND|WK|91;DC|Sameer Rizvi|IND|BAT|74;DC|Tripurana Vijay|IND|BOWL|68;DC|Tristan Stubbs|SA|BAT|84;DC|Vipraj Nigam|IND|AR|74;DC|Zeeshan Ansari|IND|BOWL|70;GT|Anuj Rawat|IND|WK|70;GT|Ashok Sharma|IND|BOWL|68;GT|Glenn Phillips|NZ|AR|82;GT|Gurnoor Brar|IND|BOWL|70;GT|Harshal Patel|IND|BOWL|82;GT|Jason Holder|WI|AR|80;GT|Jayant Yadav|IND|AR|70;GT|Jos Buttler|ENG|WK|92;GT|Kagiso Rabada|SA|BOWL|88;GT|Kumar Kushagra|IND|WK|68;GT|Manav Suthar|IND|BOWL|70;GT|Mohammed Siraj|IND|BOWL|87;GT|Arshad Khan|IND|AR|72;GT|Nishant Sindhu|IND|AR|70;GT|Prasidh Krishna|IND|BOWL|86;GT|Sai Kishore|IND|BOWL|80;GT|Rahul Tewatia|IND|AR|80;GT|Rashid Khan|AFG|BOWL|94;GT|Sai Sudharsan|IND|BAT|90;GT|Shubman Gill|IND|BAT|93;GT|Tom Banton|ENG|WK|74;GT|Washington Sundar|IND|AR|82;KKR|Angkrish Raghuvanshi|IND|BAT|78;KKR|Anukul Roy|IND|AR|70;KKR|Cameron Green|AUS|AR|88;KKR|Finn Allen|NZ|BAT|80;KKR|Harshit Rana|IND|BOWL|82;KKR|Kartik Tyagi|IND|BOWL|72;KKR|Manish Pandey|IND|BAT|74;KKR|Prashant Solanki|IND|BOWL|68;KKR|Ramandeep Singh|IND|AR|74;KKR|Rinku Singh|IND|BAT|86;KKR|Rovman Powell|WI|BAT|78;KKR|Sarthak Ranjan|IND|BAT|66;KKR|Saurabh Dubey|IND|BOWL|68;KKR|Sunil Narine|WI|AR|92;KKR|Tim Seifert|NZ|WK|76;KKR|Vaibhav Arora|IND|BOWL|76;KKR|Varun Chakaravarthy|IND|BOWL|90;LSG|Abdul Samad|IND|BAT|76;LSG|Aiden Markram|SA|BAT|85;LSG|Akash Singh|IND|BOWL|70;LSG|Akshat Raghuwanshi|IND|BAT|66;LSG|Arjun Tendulkar|IND|AR|68;LSG|Arshin Kulkarni|IND|AR|68;LSG|Ayush Badoni|IND|BAT|80;LSG|Digvesh Rathi|IND|BOWL|78;LSG|Josh Inglis|AUS|WK|82;LSG|Kuldeep Yadav|IND|BOWL|90;LSG|Mayank Yadav|IND|BOWL|78;LSG|Mitchell Marsh|AUS|AR|86;LSG|Mohsin Khan|IND|BOWL|76;LSG|Mukul Choudhary|IND|BAT|66;LSG|Nicholas Pooran|WI|WK|91;LSG|Prince Yadav|IND|BOWL|70;LSG|Sam Curran|ENG|AR|84;LSG|Shahbaz Ahmed|IND|AR|74;MI|Arshdeep Singh|IND|BOWL|89;MI|Ashwani Kumar|IND|BOWL|72;MI|Corbin Bosch|SA|AR|74;MI|Jasprit Bumrah|IND|BOWL|98;MI|Mitchell Santner|NZ|AR|82;MI|Naman Dhir|IND|AR|76;MI|Quinton de Kock|SA|WK|84;MI|Raghu Sharma|IND|BOWL|66;MI|Raj Angad Bawa|IND|AR|68;MI|Rohit Sharma|IND|BAT|90;MI|Ryan Rickelton|SA|WK|82;MI|Shardul Thakur|IND|AR|78;MI|Sherfane Rutherford|WI|BAT|78;MI|Suryakumar Yadav|IND|BAT|93;MI|Tilak Varma|IND|BAT|86;MI|Will Jacks|ENG|AR|84;PBKS|Azmatullah Omarzai|AFG|AR|80;PBKS|Ben Dwarshuis|AUS|AR|74;PBKS|Cooper Connolly|AUS|AR|74;PBKS|Hardik Pandya|IND|AR|92;PBKS|Harnoor Pannu|IND|BAT|68;PBKS|Harpreet Brar|IND|BOWL|74;PBKS|Marco Jansen|SA|AR|86;PBKS|Marcus Stoinis|AUS|AR|84;PBKS|Musheer Khan|IND|AR|68;PBKS|Prabhsimran Singh|IND|WK|82;PBKS|Priyansh Arya|IND|BAT|82;PBKS|Shashank Singh|IND|BAT|80;PBKS|Shreyas Iyer|IND|BAT|91;PBKS|Suryansh Shedge|IND|AR|68;PBKS|Vishnu Vinod|IND|WK|68;PBKS|Vyshak Vijaykumar|IND|BOWL|74;PBKS|Xavier Bartlett|AUS|BOWL|76;PBKS|Yash Thakur|IND|BOWL|72;PBKS|Yuzvendra Chahal|IND|BOWL|88;RR|Aman Rao Perala|IND|BAT|66;RR|Brijesh Sharma|IND|BOWL|66;RR|Dasun Shanaka|SL|AR|72;RR|Dhruv Jurel|IND|WK|82;RR|Donovan Ferreira|SA|BAT|74;RR|Jofra Archer|ENG|BOWL|87;RR|Lhuan-dre Pretorius|SA|WK|74;RR|Manimaran Siddharth|IND|BOWL|70;RR|Mohammed Shami|IND|BOWL|84;RR|Nandre Burger|SA|BOWL|76;RR|Ravi Bishnoi|IND|BOWL|82;RR|Ravindra Jadeja|IND|AR|90;RR|Riyan Parag|IND|AR|84;RR|Sandeep Sharma|IND|BOWL|78;RR|Shubham Dubey|IND|BAT|70;RR|Sushant Mishra|IND|BOWL|68;RR|Vaibhav Sooryavanshi|IND|BAT|86;RR|Yash Raj Punja|IND|BOWL|66;RR|Yashasvi Jaiswal|IND|BAT|92;RCB|Abhinandan Singh|IND|BOWL|66;RCB|Bhuvneshwar Kumar|IND|BOWL|86;RCB|Devdutt Padikkal|IND|BAT|80;RCB|Jacob Duffy|NZ|BOWL|76;RCB|Jitesh Sharma|IND|WK|80;RCB|Jordan Cox|ENG|WK|72;RCB|Josh Hazlewood|AUS|BOWL|90;RCB|Kanishk Chouhan|IND|AR|66;RCB|Krunal Pandya|IND|AR|84;RCB|Nuwan Thushara|SL|BOWL|76;RCB|Phil Salt|ENG|WK|88;RCB|Rajat Patidar|IND|BAT|84;RCB|Rasikh Dar|IND|BOWL|72;RCB|Romario Shepherd|WI|AR|80;RCB|Suyash Sharma|IND|BOWL|78;RCB|Tim David|AUS|BAT|84;RCB|Venkatesh Iyer|IND|AR|78;RCB|Vicky Ostwal|IND|BOWL|66;RCB|Virat Kohli|IND|BAT|97;RCB|Yash Dayal|IND|BOWL|78;SRH|Abhishek Sharma|IND|BAT|93;SRH|Aniket Verma|IND|BAT|76;SRH|Brydon Carse|ENG|BOWL|76;SRH|Eshan Malinga|SL|BOWL|76;SRH|Harsh Dubey|IND|AR|72;SRH|Heinrich Klaasen|SA|WK|93;SRH|Ishan Kishan|IND|WK|86;SRH|Khaleel Ahmed|IND|BOWL|80;SRH|Krains Fuletra|IND|BOWL|66;SRH|Nathan Ellis|AUS|BOWL|80;SRH|Nitish Kumar Reddy|IND|AR|82;SRH|Pat Cummins|AUS|BOWL|90;SRH|Praful Hinge|IND|BOWL|66;SRH|Sakib Hussain|IND|BOWL|68;SRH|Salil Arora|IND|WK|66;SRH|Shivang Kumar|IND|AR|66;SRH|Smaran Ravichandran|IND|BAT|72;SRH|T Natarajan|IND|BOWL|80";
+const RT={"MS Dhoni":95,"AB de Villiers":96,"Chris Gayle":95,"Suresh Raina":92,"Sachin Tendulkar":91,"Virender Sehwag":89,"Yuvraj Singh":88,"Gautam Gambhir":86,"Rahul Dravid":82,"Sourav Ganguly":80,"Robin Uthappa":84,"Ambati Rayudu":83,"Harbhajan Singh":87,"Anil Kumble":88,"Zaheer Khan":87,"Amit Mishra":86,"Ravichandran Ashwin":89,"Lasith Malinga":96,"Shane Warne":92,"Dale Steyn":91,"Dwayne Bravo":90,"Kieron Pollard":91,"Andre Russell":93,"Jacques Kallis":90,"Shane Watson":91,"Adam Gilchrist":88,"Brendon McCullum":88,"Matthew Hayden":89,"Kevin Pietersen":84,"David Warner":93,"Faf du Plessis":89,"Muttiah Muralitharan":88,
+ "Ben Stokes":88,"Rachin Ravindra":84,"Wanindu Hasaranga":85,"Shimron Hetmyer":82,"Trent Boult":87,"Matheesha Pathirana":85,"Anrich Nortje":82,"Daryl Mitchell":82,"Jake Fraser-McGurk":80,"Avesh Khan":80,"Deepak Chahar":81,"Shai Hope":80,"Mujeeb Ur Rahman":79,"Allah Mohammad Ghazanfar":79,"Gerald Coetzee":79,"Maheesh Theekshana":80,"Michael Bracewell":79,"Wiaan Mulder":78,"Fazalhaq Farooqi":79,"Pathum Nissanka":80,"Kusal Mendis":78,"Karun Nair":76,"Umesh Yadav":75,"Jaydev Unadkat":75,"Umran Malik":74,"Akash Deep":76,"Tushar Deshpande":76,"Deepak Hooda":74,"Mohammad Nabi":78,"Dushmantha Chameera":76,"Kwena Maphaka":76};
+/* IPL 2026 season form: ratings nudged to how players actually performed. */
+const FORM={'Vaibhav Sooryavanshi':95,'Shubman Gill':94,'Virat Kohli':97,'Sai Sudharsan':91,'Abhishek Sharma':92,'Heinrich Klaasen':93,'KL Rahul':91,'Ishan Kishan':88,'Sanju Samson':90,'Shreyas Iyer':89,'Sameer Rizvi':78,'Angkrish Raghuvanshi':79,'Rajat Patidar':86,
+ 'Kagiso Rabada':93,'Bhuvneshwar Kumar':91,'Jofra Archer':90,'Anshul Kamboj':85,'Mohammed Siraj':89,'Prasidh Krishna':87,'Eshan Malinga':82,'Prince Yadav':78,'Ravi Bishnoi':85,'Krunal Pandya':85,'Mohsin Khan':79,'Lungi Ngidi':81,'Allah Mohammad Ghazanfar':80,'Jamie Overton':78};
+const P=RAW.split(';').map(s=>{const[n,c,r,b]=s.split('|');return{n,c,r,b:+b,S:'A'}}).concat(LEG.split(';').map(s=>{const[n,c,r]=s.split('|');return{n,c,r,b:200,L:1,S:'L'}})).concat(RET.split(';').map(s=>{const[T,n,c,r,rt]=s.split('|');return{n,c,r,T,rt:+rt,S:'R'}})).map((p,i)=>({...p,i,os:p.c!=='IND'}));
+P.forEach(p=>{p.rt=FORM[p.n]||p.rt||RT[p.n]||({200:77,150:74,125:72,100:71}[p.b]||68);if(p.S==='R')p.b=p.rt>=90?200:p.rt>=85?150:p.rt>=80?100:p.rt>=75?75:p.rt>=70?50:30});
+const $=id=>document.getElementById(id);
+const poolSel=()=>{const w={A:$('cAuc').checked,L:$('cLeg').checked,R:$('cRet').checked};return P.filter(p=>w[p.S])};
+const ROLE={BAT:'Batter',AR:'All-rounder',WK:'Wicketkeeper',BOWL:'Bowler'},ORD=['BAT','AR','WK','BOWL'],RK=['BAT','WK','AR','BOWL'];
+const COLS=['#ff6b78','#5ab0ff','#ffd166','#45d39a','#ff9a4d','#b9a2ff','#ff7cc0','#2dd4bf','#e6ecff','#ffb347'];
+const DEF=['Chhattarpur Chargers','Gurgaon Gully Boys','Noida Ninjas','Saket Sixers','Dwarka Daredevils','Lajpat Lions','Rohini Rockets','Hauz Khas Hitters','Karol Bagh Kings','Faridabad Falcons'];
+const MAXT=10;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=l=>l>=100?'₹'+(+(l/100).toFixed(2))+' Cr':'₹'+l+' L';
+const inc=b=>b<100?5:b<200?10:b<500?20:25;
+const KEY='ipl-mega-v3';
+let S=null,tm=null,busy=false,sound=true,ac=null,nT=4,typed=[],own=[],autoT=null;
+
+/* ---------- setup ---------- */
+function names(){const box=$('names');
+ box.querySelectorAll('.trow input').forEach((r,i)=>{typed[i]=r.value});
+ box.innerHTML=Array.from({length:nT},(_,i)=>`<div class="trow"><span class="dot" style="background:${COLS[i]}"></span><input type="text" maxlength="24" aria-label="Team ${i+1} name" placeholder="${esc(DEF[i])}" value="${esc(typed[i]||'')}"><span class="own" data-own="${i}"></span></div>`).join('');
+ $('tN').textContent=nT;$('tMinus').disabled=nT<=2;$('tPlus').disabled=nT>=MAXT;ownBadges()}
+function ownBadges(){document.querySelectorAll('[data-own]').forEach(el=>{const k=+el.dataset.own,d=own[k],on=d&&online(d);
+ el.className='own'+(on?' on':'');el.innerHTML=d?`${on?'Phone ✓':'Phone away'} <button type="button" data-free="${k}">Free</button>`:''})}
+$('names').addEventListener('click',e=>{const b=e.target.closest('[data-free]');if(b){own[+b.dataset.free]=null;saveOwn();ownBadges();publish()}});
+const cnt=()=>{$('pCount').textContent=`${poolSel().length} players`};['cAuc','cLeg','cRet'].forEach(x=>$(x).onchange=cnt);cnt();
+$('tMinus').onclick=()=>{if(nT>2){nT--;own.length=Math.min(own.length,nT);saveOwn();names();publish()}};$('tPlus').onclick=()=>{if(nT<MAXT){nT++;names();publish()}};
+$('names').addEventListener('input',()=>publish());['cPurse','cMax','cOs','cT'].forEach(x=>$(x).addEventListener('change',()=>publish()));
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&(s.phase==='auction'||s.phase==='pick'))$('bResume').classList.remove('hide')}catch(e){}
+try{own=JSON.parse(localStorage.getItem(KEY+'-own'))||[]}catch(e){own=[]}
+names();
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function saveOwn(){try{localStorage.setItem(KEY+'-own',JSON.stringify(own))}catch(e){}}
+function beep(f,d,t='square',v=.06){if(!sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function show(v){['vSetup','vAuction','vPick','vRes'].forEach(x=>$(x).classList.toggle('hide',x!==v));window.scrollTo(0,0)}
+
+$('fSetup').onsubmit=e=>{e.preventDefault();beep(660,.08);
+ const rows=[...$('names').querySelectorAll('.trow input')];const purse=+$('cPurse').value;
+ let pl=poolSel();if(!pl.length){['cAuc','cLeg','cRet'].forEach(x=>$(x).checked=true);pl=P}let q=pl.map(p=>p.i);const od=$('cOrd').value;
+ if(od==='shuffle'){for(let i=q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[q[i],q[j]]=[q[j],q[i]]}}else if(od==='star')q.sort((a,b)=>P[b].rt-P[a].rt||a-b);else q.sort((a,b)=>ORD.indexOf(P[a].r)-ORD.indexOf(P[b].r)||P[b].rt-P[a].rt);
+ S={phase:'auction',cfg:{purse,max:+$('cMax').value,os:+$('cOs').value,t:+$('cT').value},
+  teams:rows.map((r,i)=>({n:r.value.trim()||DEF[i],c:COLS[i],purse,sq:[],xi:[],dev:own[i]||null})),
+  q,pos:0,round:1,unsold:[],last:null,jump:0,custom:0};
+ present()};
+$('bResume').onclick=()=>{try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(S){beep(660,.08);S.phase==='pick'?(S.pi=-1,showPick()):present()}};
+
+/* ---------- bidding ---------- */
+const osN=t=>t.sq.filter(x=>P[x.i].os).length;
+function nextBid(){return S.cur.lead==null?P[S.cur.i].b:S.cur.bid+inc(S.cur.bid)}
+function amt(){const c=S.cur;if(S.custom)return Math.max(S.custom,nextBid());if(S.jump)return (c.lead==null?P[c.i].b:c.bid)+S.jump;return nextBid()}
+function room(k){const t=S.teams[k],p=P[S.cur.i];return t.sq.length<S.cfg.max&&!(p.os&&osN(t)>=S.cfg.os)}
+function whyNot(k,a){const t=S.teams[k],p=P[S.cur.i];if(busy)return'Gavel is down';if(k===S.cur.lead)return"You're leading";if(S.cur.ps.includes(k))return'You passed on this player';
+ if(t.sq.length>=S.cfg.max)return'Squad full';if(p.os&&osN(t)>=S.cfg.os)return'Overseas slots full';if(t.purse<a)return`Not enough purse for ${fmt(a)}`;return''}
+function canBid(k){return !whyNot(k,amt())}
+function full(){return S.teams.every(t=>t.sq.length>=S.cfg.max)}
+
+function present(){clearTimeout(autoT);
+ if(S.pos>=S.q.length){if(S.round===1&&S.unsold.length&&!full()){S.round=2;S.q=S.unsold;S.unsold=[];S.pos=0;say('Accelerated round: unsold players return')}else return finish()}
+ if(full())return finish();
+ S.lotId=(S.lotId||0)+1;S.cur={i:S.q[S.pos],bid:P[S.q[S.pos]].b,lead:null,h:[],ps:[]};S.calls=0;S.jump=0;S.custom=0;$('jC').value='';$('aT').value=String(S.cfg.t);
+ show('vAuction');startT(S.cfg.t?S.cfg.t+5:0);
+ if(!(S.round===2&&S.pos===0))say('');render();save();checkAuto()}
+function startT(sec){clearInterval(tm);S.paused=null;$('bPause').textContent='Pause';
+ if(!S.cfg.t||!sec){S.end=null;$('rNum').textContent='–';$('rArc').style.strokeDashoffset=0;$('rArc').style.stroke='#e3c06e';$('bPause').disabled=true;publish();return}
+ $('bPause').disabled=false;S.end=Date.now()+sec*1000;S.dur=sec;tm=setInterval(tick,100);tick();publish()}
+function tick(){if(S.paused!=null||!S.end)return;const rem=Math.max(0,S.end-Date.now())/1000;
+ $('rNum').textContent=Math.ceil(rem);$('rArc').style.strokeDashoffset=326.7*(1-rem/S.dur);$('rArc').style.stroke=rem<=3?'#ff7070':'#e3c06e';
+ if(S.cur.lead!=null){if(rem<=3&&S.calls<1){S.calls=1;say('Going once');beep(440,.1)}else if(rem<=1.5&&S.calls<2){S.calls=2;say('Going twice');beep(440,.1)}}
+ if(rem<=0)hammer()}
+function say(t){$('say').textContent=t;publish()}
+
+/* bid announcement banner on the TV */
+let annT=null;
+function announce(k,a){const t=S.teams[k],el=$('ann');el.style.setProperty('--c',t.c);$('annT').textContent=t.n;$('annA').textContent=fmt(a);
+ el.classList.remove('show');void el.offsetWidth;el.classList.add('show');clearTimeout(annT);annT=setTimeout(()=>el.classList.remove('show'),1600)}
+
+function bid(k){const a=amt();if(whyNot(k,a))return;bidAt(k,a)}
+function bidAt(k,a){S.cur.h.push([S.cur.bid,S.cur.lead]);S.cur.bid=a;S.cur.lead=k;S.calls=0;S.last=null;
+ S.jump=0;S.custom=0;$('jC').value='';startT(S.cfg.t);beep(880+k*40,.07);announce(k,a);say('');render();save();checkAuto()}
+function pass(k){setPass(k,!S.cur.ps.includes(k))}
+function setPass(k,on){if(busy||k===S.cur.lead)return;const ps=S.cur.ps,i=ps.indexOf(k);if(on&&i<0)ps.push(k);else if(!on&&i>=0)ps.splice(i,1);else return;render();save();checkAuto()}
+/* When nobody else can or will bid, the gavel falls on its own. */
+function checkAuto(){clearTimeout(autoT);if(busy)return;const c=S.cur;
+ const left=S.teams.map((t,k)=>k).filter(k=>k!==c.lead&&!c.ps.includes(k)&&room(k)&&S.teams[k].purse>=nextBid());
+ if(left.length)return;say(c.lead!=null?'Everyone else passed':'No bidders');autoT=setTimeout(()=>hammer(),900)}
+$('bUndo').onclick=()=>{const h=S.cur.h.pop();if(!h)return;[S.cur.bid,S.cur.lead]=h;S.calls=0;startT(S.cfg.t);say('Bid undone');render();save()};
+
+let flash=null,flashId=0;
+function hammer(){if(busy)return;clearTimeout(autoT);clearInterval(tm);busy=true;const c=S.cur,p=P[c.i],st=$('stamp');
+ flash={id:++flashId,sold:c.lead!=null,n:p.n,team:c.lead,pr:c.bid};
+ if(c.lead!=null){const t=S.teams[c.lead];t.purse-=c.bid;t.sq.push({i:c.i,pr:c.bid});S.last={k:c.lead,i:c.i,pr:c.bid,pos:S.pos,round:S.round};
+  say(`Sold to ${t.n} · ${fmt(c.bid)}`);st.className='stamp';st.firstChild.textContent='Sold';beep(120,.35,'sine',.25)}
+ else{S.unsold.push(c.i);S.last=null;say('Unsold');st.className='stamp un';st.firstChild.textContent='Unsold';beep(90,.3,'triangle',.15)}
+ render();S.pos++;save();setTimeout(()=>{st.classList.add('hide');busy=false;present()},1500)}
+$('bHammer').onclick=()=>hammer();
+$('bUnsold').onclick=()=>{S.cur.lead=null;hammer()};
+$('bUndoSale').onclick=()=>{const l=S.last;if(!l||busy)return;const t=S.teams[l.k];t.purse+=l.pr;t.sq=t.sq.filter(x=>x.i!==l.i);S.pos=l.pos;S.round=l.round;if(S.round===1&&S.q[S.pos]!==l.i)S.pos=S.q.indexOf(l.i);S.last=null;say('Sale undone');present()};
+
+$('jump').addEventListener('click',e=>{const b=e.target.closest('button[data-j]');if(!b||!S)return;S.jump=+b.dataset.j;S.custom=0;$('jC').value='';render()});
+$('jC').addEventListener('input',()=>{const v=parseFloat($('jC').value);S.custom=v>0?Math.round(v*100):0;if(S.custom)S.jump=0;render()});
+$('aT').onchange=()=>{S.cfg.t=+$('aT').value;S.calls=0;startT(S.cfg.t);save()};
+
+function render(){const c=S.cur,p=P[c.i];const tot=S.q.length;
+ $('aRound').textContent=(S.round===2?'Accelerated · ':'')+`Lot ${Math.min(S.pos+1,tot)} / ${tot}`;
+ $('aSet').textContent=`${S.unsold.length} unsold`;
+ $('lMeta').textContent=[ROLE[p.r],p.os?p.c:'India',p.S==='L'?'Legend':p.S==='R'?'Retained · '+p.T:'Auction list'].join(' · ');
+ $('lName').textContent=p.n;$('lBase').textContent='Base '+fmt(p.b);
+ $('bLbl').textContent=c.lead==null?'Opening bid':'Current bid';$('bAmt').textContent=fmt(c.bid);
+ $('bLead').innerHTML=c.lead==null?'<span class="mute">No bids yet</span>':`<span class="dot" style="background:${S.teams[c.lead].c}"></span>${esc(S.teams[c.lead].n)}`;
+ $('bHammer').textContent='Sold';$('bHammer').disabled=busy||c.lead==null;$('bUndo').disabled=busy||!c.h.length;$('bUnsold').disabled=busy;
+ $('bUndoSale').classList.toggle('hide',!S.last);
+ const a=amt();
+ $('jump').querySelectorAll('button[data-j]').forEach(b=>b.classList.toggle('on',!S.custom&&+b.dataset.j===S.jump));
+ $('jAmt').textContent=S.custom&&S.custom<nextBid()?`Min ${fmt(nextBid())}`:`Next: ${fmt(a)}`;
+ $('pads').innerHTML=S.teams.map((t,k)=>{const ok=canBid(k),pd=c.ps.includes(k),why=pd?'Passed':t.sq.length>=S.cfg.max?'Squad full':p.os&&osN(t)>=S.cfg.os?'Overseas full':t.purse<a?'Purse short':'';
+  return `<div class="padw ${pd?'passed':''}"><button class="pad ${k===c.lead?'lead':''}" style="--c:${t.c}" data-k="${k}" ${ok?'':'disabled'} aria-label="Bid ${fmt(a)} for ${esc(t.n)}"><span class="nm">${k+1}. ${esc(t.n)}</span><span>${fmt(t.purse)} · ${t.sq.length}/${S.cfg.max}</span><span>${k===c.lead?'Leading':why||''}</span></button>${k===c.lead||!room(k)?'':`<button class="pass" data-p="${k}" ${busy?'disabled':''}>${pd?'Undo pass':'Pass'}</button>`}</div>`}).join('');
+ renderSquads();publish()}
+$('pads').onclick=e=>{const ps=e.target.closest('.pass');if(ps){pass(+ps.dataset.p);return}const b=e.target.closest('.pad');if(b)bid(+b.dataset.k)};
+
+function renderSquads(){
+ $('sqp').innerHTML=S.teams.map((t,k)=>`<div class="sqc" style="--c:${t.c}"><div class="sqh"><b>${esc(t.n)}${t.dev&&online(t.dev)?'<span class="ph">●</span>':''}</b><span>${fmt(t.purse)}</span></div><div class="sqs">${t.sq.length}/${S.cfg.max} players · ${osN(t)} overseas</div>
+  <ol>${t.sq.slice().reverse().map((x,j)=>`<li class="${j===0&&S.last&&S.last.i===x.i?'new':''}"><span>${esc(P[x.i].n)}<em>${P[x.i].r}</em></span><span>${fmt(x.pr)}</span></li>`).join('')}</ol></div>`).join('')}
+
+function pause(){if(busy||!S.end)return;if(S.paused==null){S.paused=S.end-Date.now();$('bPause').textContent='Resume';say('Paused')}else{S.end=Date.now()+S.paused;S.paused=null;$('bPause').textContent='Pause';say('')}publish()}
+$('bPause').onclick=pause;
+$('bMute').onclick=()=>{sound=!sound;$('bMute').textContent=sound?'Sound on':'Sound off'};
+document.addEventListener('keydown',e=>{if($('vAuction').classList.contains('hide')||e.target.matches('input,select')||document.querySelector('dialog[open]'))return;
+ if(/^[0-9]$/.test(e.key)){const k=e.key==='0'?9:+e.key-1;if(k<S.teams.length)bid(k)}else if(e.key===' '){e.preventDefault();pause()}});
+$('bEnd').onclick=()=>{if(busy)return;if($('bEnd').dataset.sure){clearInterval(tm);clearTimeout(autoT);finish()}else{$('bEnd').dataset.sure=1;$('bEnd').textContent='Sure?';setTimeout(()=>{delete $('bEnd').dataset.sure;$('bEnd').textContent='Finish'},2500)}};
+
+/* ---------- Playing XI ---------- */
+function playXI(t){const all=t.sq.map(x=>({...P[x.i],pr:x.pr}));
+ const pick=(t.xi||[]).map(i=>all.find(p=>p.i===i)).filter(Boolean);
+ const roles={BAT:0,WK:0,AR:0,BOWL:0};pick.forEach(p=>roles[p.r]++);
+ return{pick,bench:all.filter(p=>!pick.includes(p)).sort((a,b)=>b.rt-a.rt),roles,os:pick.filter(p=>p.os).length,score:Math.round(pick.reduce((s,p)=>s+p.rt,0)/11*10)/10}}
+function tags(t,i){return (t.cap===i?'<b class="tg">C</b>':'')+(t.vc===i?'<b class="tg">VC</b>':'')+(t.wk===i?'<b class="tg">WK</b>':'')}
+function card(t){const x=playXI(t);
+ return `<div class="tc" style="--c:${t.c}"><h3>${esc(t.n)}</h3><div class="small mute">XI ${x.score} · spent ${fmt(S.cfg.purse-t.purse)}</div>
+ <h4>Playing XI</h4><ul>${x.pick.map((p,j)=>`<li><span>${j+1}. ${esc(p.n)}${tags(t,p.i)}</span><span class="mute">${p.rt}</span></li>`).join('')||'<li class="mute">No players</li>'}</ul>
+ ${x.bench.length?`<h4>Bench</h4><ul class="bench">${x.bench.map(p=>`<li><span>${esc(p.n)}</span><span>${p.rt}</span></li>`).join('')}</ul>`:''}</div>`}
+function xiTarget(t){const ind=t.sq.filter(x=>!P[x.i].os).length,ov=t.sq.length-ind;return Math.min(11,ind+Math.min(4,ov))}
+function xiCheck(t,ids){const own=new Set(t.sq.map(x=>x.i));if(ids.some(i=>!own.has(i))||new Set(ids).size!==ids.length)return'Those players are not all in your squad';
+ const sel=ids.map(i=>P[i]),os=sel.filter(p=>p.os).length,tg=xiTarget(t);if(sel.length!==tg)return`Pick exactly ${tg} players`;if(os>4)return'Max 4 overseas';
+ if(t.sq.some(x=>P[x.i].r==='WK')&&!sel.some(p=>p.r==='WK'))return'Include a wicketkeeper';return''}
+function roleCheck(t,ids){if(!ids.length)return'';if(!ids.includes(t.cap))return'Tap C to pick a captain';
+ if(ids.length>1&&(!ids.includes(t.vc)||t.vc===t.cap))return'Tap VC to pick a vice-captain';
+ const wks=ids.filter(i=>P[i].r==='WK');if(wks.length&&!wks.includes(t.wk))return'Tap WK on your keeper';return''}
+function fixRoles(t){const ids=t.xi;if(!ids.includes(t.cap))t.cap=null;if(!ids.includes(t.vc)||t.vc===t.cap)t.vc=null;const wks=ids.filter(i=>P[i].r==='WK');if(!wks.includes(t.wk))t.wk=wks.length===1?wks[0]:null}
+function autoOrder(t){const w={BAT:0,WK:1,AR:2,BOWL:3};t.xi.sort((a,b)=>w[P[a].r]-w[P[b].r]||P[b].rt-P[a].rt)}
+function pkState(t){const sel=t.xi.map(i=>P[i]),os=sel.filter(p=>p.os).length,wk=sel.filter(p=>p.r==='WK').length,hasWK=t.sq.some(x=>P[x.i].r==='WK'),tg=xiTarget(t);
+ fixRoles(t);return{sel,os,wk,hasWK,tg,ok:!xiCheck(t,t.xi)&&!roleCheck(t,t.xi)}}
+let resT=null;
+function finish(){clearInterval(tm);clearTimeout(autoT);busy=false;
+ if(S.phase!=='pick'){S.phase='pick';S.teams.forEach(t=>{t.xi=t.xi||[];t.lk=!t.sq.length})}S.pi=-1;save();showPick()}
+function showPick(){if(dragging)return;show('vPick');const T=S.teams;
+ if(S.pi>=0&&T[S.pi]&&!T[S.pi].lk){$('pkBoard').classList.add('hide');$('pkEdit').classList.remove('hide');const t=T[S.pi],tg=xiTarget(t);
+  $('pkWho').innerHTML=`<span class="dot" style="background:${t.c}"></span> ${esc(t.n)}`+(tg<11?` <span class="small mute">· this squad can field ${tg}</span>`:'');
+  $('pkErr').classList.add('hide');renderPick();publish();return}
+ S.pi=-1;$('pkEdit').classList.add('hide');$('pkBoard').classList.remove('hide');
+ $('pkRows').innerHTML=T.map((t,k)=>{const st=!t.sq.length?'No players':t.lk?'Locked ✓':t.dev&&online(t.dev)?'Picking on phone…':'Waiting';
+  return `<div class="pkrow ${t.lk?'done':''}"><span class="dot" style="background:${t.c}"></span><b>${esc(t.n)}</b><span class="mute">${st}</span>${t.sq.length?`<button data-e="${k}">${t.lk?'Edit':'Pick here'}</button>`:''}</div>`}).join('');
+ const all=T.every(t=>t.lk);$('pkGo').textContent=all?'All locked · results':'Show results now';
+ publish();if(all){if(!resT)resT=setTimeout(showRes,1800)}else{clearTimeout(resT);resT=null}}
+function renderPick(){const t=S.teams[S.pi],st=pkState(t);
+ $('pkCount').textContent=`${st.sel.length}/${st.tg}`;$('pkCount').className='pill '+(st.sel.length===st.tg?'good':'');
+ $('pkKeep').textContent=st.hasWK?(st.wk?'Keeper ✓':'Keeper needed'):'No keeper';$('pkKeep').className='pill '+(st.wk||!st.hasWK?'good':'bad');
+ $('pkOs').textContent=`Overseas ${st.os}/4`;$('pkOs').className='pill '+(st.os<=4?'':'bad');
+ const list=t.sq.map(x=>({...P[x.i],pr:x.pr})).sort((a,b)=>RK.indexOf(a.r)-RK.indexOf(b.r)||a.n.localeCompare(b.n));
+ let last='';$('pkList').innerHTML=list.map(p=>{const on=t.xi.includes(p.i),hd=p.r!==last?`<h3 class="pkh">${ROLE[p.r]}s</h3>`:'';last=p.r;
+  return hd+`<button class="pk ${on?'on':''}" data-i="${p.i}" aria-pressed="${on}"><b>${esc(p.n)}</b><span>${p.os?p.c:'IND'} · ${fmt(p.pr)}</span></button>`}).join('');
+ const multiWK=t.xi.filter(x=>P[x].r==='WK').length>1;
+ $('pkOrder').innerHTML=t.xi.map((i,j)=>{const p=P[i];
+  return `<li data-i="${i}"><span class="grip" aria-label="Drag ${esc(p.n)}">⋮⋮</span><span class="no">${j+1}${j<2?'<small>OPEN</small>':''}</span><span class="nm">${esc(p.n)} <small>${p.r}${p.os?' · OS':''}</small></span>
+  <span class="tags"><button class="${t.cap===i?'on':''}" data-c="${i}">C</button><button class="${t.vc===i?'on':''}" data-v="${i}" ${t.xi.length>1?'':'disabled'}>VC</button>${p.r==='WK'&&multiWK?`<button class="${t.wk===i?'on':''}" data-w="${i}">WK</button>`:''}</span></li>`}).join('')||'<li class="mute" style="background:none">Pick players; they line up here.</li>';
+ const why=xiCheck(t,t.xi)||roleCheck(t,t.xi);$('pkHint').textContent=t.xi.length?(why||'Ready to lock'):'';
+ $('pkLock').disabled=!st.ok}
+function note(m){$('pkErr').textContent=m;$('pkErr').classList.remove('hide')}
+$('pkList').onclick=e=>{const b=e.target.closest('.pk');if(!b)return;const t=S.teams[S.pi],i=+b.dataset.i,k=t.xi.indexOf(i),st=pkState(t);
+ if(k>=0)t.xi.splice(k,1);else{if(st.sel.length>=st.tg)return note(`Already ${st.tg}. Drop someone first.`);
+  if(P[i].os&&st.os>=4)return note('Max 4 overseas');t.xi.push(i)}
+ $('pkErr').classList.add('hide');beep(700,.04);renderPick();save()};
+$('pkRows').onclick=e=>{const b=e.target.closest('button[data-e]');if(!b)return;const k=+b.dataset.e;S.teams[k].lk=false;S.pi=k;save();showPick()};
+$('pkOrder').onclick=e=>{const b=e.target.closest('.tags button');if(!b||b.disabled)return;const t=S.teams[S.pi],d=b.dataset;
+ if(d.c!=null){t.cap=+d.c;if(t.vc===t.cap)t.vc=null}else if(d.v!=null){t.vc=+d.v;if(t.cap===t.vc)t.cap=null}else if(d.w!=null)t.wk=+d.w;
+ beep(650,.03);renderPick();save()};
+let dragging=false;
+function sortable(list,onDrop){let d=null;
+ list.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g)return;const row=g.closest('li');e.preventDefault();const r=row.getBoundingClientRect();
+  d={row,dy:e.clientY-r.top,slot:document.createElement('li')};d.slot.className='slot';d.slot.style.height=r.height+'px';row.after(d.slot);
+  Object.assign(row.style,{width:r.width+'px',left:r.left+'px',top:r.top+'px'});row.classList.add('dragging');dragging=true;g.setPointerCapture(e.pointerId)});
+ list.addEventListener('pointermove',e=>{if(!d)return;e.preventDefault();d.row.style.top=(e.clientY-d.dy)+'px';
+  let before=null;for(const s of list.querySelectorAll('li[data-i]:not(.dragging)')){const r=s.getBoundingClientRect();if(e.clientY<r.top+r.height/2){before=s;break}}
+  before?list.insertBefore(d.slot,before):list.appendChild(d.slot);
+  if(e.clientY<60)scrollBy(0,-12);else if(e.clientY>innerHeight-60)scrollBy(0,12)});
+ const end=()=>{if(!d)return;d.slot.replaceWith(d.row);d.row.classList.remove('dragging');d.row.removeAttribute('style');d=null;dragging=false;
+  onDrop([...list.querySelectorAll('li[data-i]')].map(x=>+x.dataset.i))};
+ list.addEventListener('pointerup',end);list.addEventListener('pointercancel',end)}
+sortable($('pkOrder'),order=>{const t=S.teams[S.pi];if(!t)return;t.xi=order;beep(650,.03);renderPick();save()});
+$('pkAuto').onclick=()=>{autoOrder(S.teams[S.pi]);renderPick();save()};
+$('pkClear').onclick=()=>{const t=S.teams[S.pi];t.cap=t.vc=t.wk=null;t.xi=[];$('pkErr').classList.add('hide');renderPick();save()};
+$('pkBack').onclick=()=>{S.pi=-1;save();showPick()};
+$('pkLock').onclick=()=>{const t=S.teams[S.pi];if(xiCheck(t,t.xi)||roleCheck(t,t.xi))return;t.lk=true;beep(523,.1,'sine',.1);S.pi=-1;save();showPick()};
+$('pkGo').onclick=()=>showRes();
+
+/* ---------- results ---------- */
+function showRes(){clearTimeout(resT);resT=null;S.phase='done';save();
+ const T=S.teams,xs=T.map(playXI),order=T.map((t,k)=>k).sort((a,b)=>xs[b].score-xs[a].score||(S.cfg.purse-T[b].purse)-(S.cfg.purse-T[a].purse));
+ const all=T.flatMap((t,k)=>t.sq.map(x=>({...x,k}))),spent=k=>S.cfg.purse-T[k].purse;
+ const champ=[['Champion',T[order[0]].n,`XI rating ${xs[order[0]].score}`]];if(order[1]!=null)champ.push(['Runner-up',T[order[1]].n,`XI rating ${xs[order[1]].score}`]);
+ $('champs').innerHTML=champ.map(a=>`<div class="champ"><span>${a[0]}</span><b>${esc(a[1])}</b><span>${esc(a[2])}</span></div>`).join('');
+ $('cmp').innerHTML=`<thead><tr><th>#</th><th>Team</th><th class="n">XI</th><th>Captain</th><th>Openers</th><th class="n">BAT</th><th class="n">WK</th><th class="n">AR</th><th class="n">BOWL</th><th class="n">OS</th><th class="n">Spent</th><th class="n">Left</th></tr></thead><tbody>`+
+  order.map((k,i)=>{const x=xs[k],t=T[k];return `<tr class="${i===0?'top':''}"><td>${i+1}</td><td><span class="dot" style="background:${t.c};margin-right:8px"></span>${esc(t.n)}</td><td class="n">${x.score}</td><td>${t.cap!=null&&x.pick.some(p=>p.i===t.cap)?esc(P[t.cap].n):'–'}</td><td>${x.pick.slice(0,2).map(p=>esc(p.n)).join(' & ')||'–'}</td>${RK.map(r=>`<td class="n">${x.roles[r]}</td>`).join('')}<td class="n">${x.os}</td><td class="n">${fmt(spent(k))}</td><td class="n">${fmt(t.purse)}</td></tr>`}).join('')+'</tbody>';
+ const top=all.reduce((a,b)=>!a||b.pr>a.pr?b:a,null),steal=all.filter(x=>P[x.i].b>=150).reduce((a,b)=>!a||b.pr/P[b.i].b<a.pr/P[a.i].b?b:a,null);
+ const sp=T.reduce((a,t,k)=>spent(k)>spent(a)?k:a,0),ch=T.reduce((a,t,k)=>spent(k)<spent(a)?k:a,0);
+ const aw=[];if(top)aw.push(['Biggest buy',P[top.i].n,`${fmt(top.pr)} · ${T[top.k].n}`]);
+ if(steal)aw.push(['Steal',P[steal.i].n,`${fmt(steal.pr)} · ${T[steal.k].n}`]);
+ aw.push(['Big spender',T[sp].n,fmt(spent(sp))]);if(ch!==sp)aw.push(['Most frugal',T[ch].n,fmt(spent(ch))]);
+ $('rSum').textContent=`${all.length} sold · ${fmt(all.reduce((s,x)=>s+x.pr,0))} spent`;
+ $('awards').innerHTML=aw.map(a=>`<div class="aw"><span>${a[0]}</span><b>${esc(a[1])}</b><span class="small mute">${esc(a[2])}</span></div>`).join('');
+ $('resGrid').innerHTML=order.map(k=>card(T[k])).join('');S.aw=champ.concat(aw);S.order=order;publish();
+ show('vRes');beep(523,.15,'sine',.1);setTimeout(()=>beep(784,.3,'sine',.1),150)}
+$('bCopy').onclick=async()=>{const T=S.teams;const txt='🏏 IPL Mega Auction\n\n'+S.aw.map(a=>`${a[0]}: ${a[1]} (${a[2]})`).join('\n')+'\n\n'+S.order.map((k,i)=>{const x=playXI(T[k]);return `${i+1}. ${T[k].n} (XI ${x.score})\n${x.pick.map((p,j)=>`${j+1}. ${p.n}${T[k].cap===p.i?' (C)':''}${T[k].vc===p.i?' (VC)':''}${T[k].wk===p.i?' (WK)':''}`).join(', ')||'nobody'}`}).join('\n\n');
+ try{await navigator.clipboard.writeText(txt);$('bCopy').textContent='Copied'}catch(e){$('bCopy').textContent='Copy blocked'}setTimeout(()=>$('bCopy').textContent='Copy results',2000)};
+$('bNew').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}$('bResume').classList.add('hide');
+ if(S)S.teams.forEach((t,k)=>{own[k]=t.dev||null;typed[k]=t.n});S=null;saveOwn();names();show('vSetup');publish()};
+
+/* ---------- phones: rooms over WebSocket (Cloudflare online, or the .exe on Wi-Fi) ---------- */
+let ws=null,mode=null,ips=[],port=0,roomInfo=null,peers=[],pubT=null,msgs={},msgId=0,dms={},retry=1000;
+const online=d=>peers.some(p=>p.dev===d);
+function teamOf(dev){if(!dev)return -1;if(S)return S.teams.findIndex(t=>t.dev===dev);return own.findIndex((d,k)=>d===dev&&k<nT)}
+function lobbyTeams(){return [...$('names').querySelectorAll('.trow input')].map((r,i)=>({n:r.value.trim()||DEF[i],c:COLS[i],purse:+$('cPurse').value,os:0,sq:[],lk:false,dev:own[i]||null,msg:null}))}
+function msg(k,text){msgs[k]={id:++msgId,text};publish()}
+function dm(dev,text){dms[dev]={id:++msgId,text};publish()}
+function view(){const now=Date.now();
+ if(!S||!$('vSetup').classList.contains('hide'))return{phase:'lobby',dm:dms,teams:lobbyTeams(),cfg:{max:+$('cMax').value,os:+$('cOs').value,t:+$('cT').value,purse:+$('cPurse').value}};
+ const v={phase:S.phase,dm:dms,cfg:{max:S.cfg.max,os:S.cfg.os,t:S.cfg.t,purse:S.cfg.purse},flash,
+  teams:S.teams.map((t,k)=>({n:t.n,c:t.c,purse:t.purse,os:osN(t),lk:!!t.lk,dev:t.dev||null,msg:msgs[k]||null,sq:t.sq.map(x=>({i:x.i,n:P[x.i].n,r:P[x.i].r,os:P[x.i].os,c:P[x.i].c,pr:x.pr}))}))};
+ if(S.phase==='auction'&&S.cur){const c=S.cur,p=P[c.i];
+  v.cur={lot:S.lotId,p:{n:p.n,c:p.c,r:p.r,os:p.os,src:p.S,T:p.T||'',b:p.b},bid:c.bid,lead:c.lead,ps:c.ps.slice(),next:nextBid(),busy,
+   timer:!!S.end,paused:S.paused!=null,rem:S.paused!=null?S.paused:(S.end?Math.max(0,S.end-now):null)}}
+ if(S.phase==='done'&&S.order){const xs=S.teams.map(playXI);v.res={order:S.order.map(k=>({k,score:xs[k].score,xi:xs[k].pick.map(p=>({n:p.n,r:p.r,rt:p.rt,c:S.teams[k].cap===p.i,vc:S.teams[k].vc===p.i,wk:S.teams[k].wk===p.i}))}))}}
+ return v}
+function publish(){clearTimeout(pubT);pubT=setTimeout(()=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({t:'state',s:view()}))},40)}
+setInterval(publish,5000);
+function applyAct(dev,d){if(!d||typeof d!=='object'||!dev)return;
+ const teams=S?S.teams:null,n=S?S.teams.length:nT;
+ if(d.k==='claim'){const k=d.t|0;if(!(k>=0&&k<n))return;const cur=S?teams[k].dev:own[k];
+  if(cur&&cur!==dev&&online(cur))return dm(dev,'That team is taken');
+  if(S)teams.forEach(t=>{if(t.dev===dev)t.dev=null});own=own.map(x=>x===dev?null:x);
+  if(S){teams[k].dev=dev;save()}own[k]=dev;saveOwn();ownBadges();beep(700,.05);
+  if(S&&S.phase==='pick'&&!$('vPick').classList.contains('hide'))showPick();else if(S&&S.phase==='auction'&&S.cur)renderSquads();
+  publish();return}
+ const k=teamOf(dev);if(k<0)return;
+ if(d.k==='name'){const nm=String(d.n||'').replace(/\s+/g,' ').trim().slice(0,24);if(!nm)return;
+  if(S){S.teams[k].n=nm;save();if(S.phase==='auction'&&S.cur)render();else if(S.phase==='pick')showPick();else publish()}
+  else{const inp=$('names').querySelectorAll('.trow input')[k];if(inp){inp.value=nm;typed[k]=nm}publish()}return}
+ if(!S)return;
+ if(S.phase==='auction'&&S.cur&&!$('vAuction').classList.contains('hide')){
+  if(d.lot!==S.lotId)return;
+  if(d.k==='bid'){if(busy)return;let a;const nb=nextBid();
+   if(d.m==='jump'&&[50,100,200,500,1000].includes(d.j))a=(S.cur.lead==null?P[S.cur.i].b:S.cur.bid)+d.j;
+   else if(d.m==='abs'&&d.a>0){a=Math.round(d.a);if(a<nb)return msg(k,`Someone bid first. Min is now ${fmt(nb)}`)}
+   else a=nb;
+   if(a<nb)a=nb;const w=whyNot(k,a);if(w)return msg(k,w);bidAt(k,a)}
+  else if(d.k==='pass')setPass(k,!!d.on)}
+ else if(S.phase==='pick'&&d.k==='xi'){const t=S.teams[k];
+  if(d.unlock){t.lk=false;save();showPick();return}
+  const ids=(Array.isArray(d.ids)?d.ids:[]).map(Number).filter(Number.isFinite);const err=xiCheck(t,ids);if(err)return msg(k,err);
+  const tmp={cap:+d.cap,vc:+d.vc,wk:d.wk==null?null:+d.wk};const e2=roleCheck(tmp,ids);if(e2)return msg(k,e2);
+  t.xi=ids;t.cap=tmp.cap;t.vc=ids.length>1?tmp.vc:null;t.wk=ids.filter(i=>P[i].r==='WK').length?tmp.wk:null;t.lk=true;if(S.pi===k)S.pi=-1;save();showPick()}}
+
+function phoneURL(){if(!roomInfo)return'';if(mode==='cloud')return location.origin+'/j/'+roomInfo.room;
+ const host=location.hostname==='localhost'||location.hostname==='127.0.0.1'?ips[0]:location.hostname;return host?`http://${host}:${port||location.port}/j/${roomInfo.room}`:''}
+function drawQR(cv,text){const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);if(!text)return;
+ try{const q=new QRLib.QRCode(-1,QRLib.ECL.M);q.addData(text);q.make();const n=q.getModuleCount(),s=Math.floor(cv.width/(n+8)),o=Math.floor((cv.width-s*n)/2);ctx.fillStyle='#070c1f';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))ctx.fillRect(o+c*s,o+r*s,s,s)}catch(e){}}
+let qrFor='';
+function renderJoin(){const url=phoneURL();
+ $('joinBox').classList.toggle('hide',!url);
+ if(!url&&mode==='lan'){$('netMsg').textContent='Connect this laptop to Wi-Fi or turn on its hotspot so phones can join.';$('netMsg').classList.remove('hide')}else $('netMsg').classList.add('hide');
+ ['roomCode','roomCode2'].forEach(x=>$(x).textContent=roomInfo?roomInfo.room:'····');
+ ['jUrl','jUrl2'].forEach(x=>$(x).textContent=url.replace(/^https?:\/\//,''));
+ $('jAlt').textContent=mode==='lan'&&ips.length>1?'Or: '+ips.slice(1).map(ip=>`${ip}:${port}`).join(' · '):'';
+ if(url!==qrFor){qrFor=url;document.querySelectorAll('canvas.qr').forEach(cv=>drawQR(cv,url))}
+ const teams=S?S.teams:lobbyTeams();
+ $('plist').innerHTML=teams.map((t,k)=>`<li><span class="dot" style="background:${t.c}"></span>${esc(t.n)}<span class="st ${t.dev&&online(t.dev)?'on':''}">${t.dev?(online(t.dev)?'Phone connected':'Phone away'):'No phone'}</span>${t.dev?`<button data-free="${k}">Free</button>`:''}</li>`).join('')+
+  (peers.filter(p=>teamOf(p.dev)<0).length?`<li class="mute">${peers.filter(p=>teamOf(p.dev)<0).length} phone(s) choosing a team</li>`:'');
+ $('bPhones').textContent=peers.length?`Phones · ${peers.length}`:'Phones';ownBadges()}
+$('plist').addEventListener('click',e=>{const b=e.target.closest('[data-free]');if(!b)return;const k=+b.dataset.free;if(S){S.teams[k].dev=null;save()}own[k]=null;saveOwn();renderJoin();publish()});
+$('bPhones').onclick=()=>{renderJoin();$('dPhones').showModal()};$('bPhClose').onclick=()=>$('dPhones').close();
+$('bClose').onclick=()=>$('dSquads').close();
+
+async function newRoom(){const r=await fetch('/api/new',{method:'POST'});if(!r.ok)throw new Error('room');roomInfo=await r.json();roomInfo.mode=mode;
+ try{localStorage.setItem(KEY+'-room',JSON.stringify(roomInfo))}catch(e){}}
+async function connect(){
+ try{if(!roomInfo)await newRoom()}catch(e){setTimeout(connect,3000);return}
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+roomInfo.room+'?role=host&key='+roomInfo.key);
+ ws.onopen=()=>{retry=1000;publish();renderJoin()};
+ ws.onmessage=e=>{if(e.data==='pong')return;let m;try{m=JSON.parse(e.data)}catch(x){return}
+  if(m.t==='act'){try{applyAct(m.dev,m.d)}catch(x){console.error(x)}}
+  else if(m.t==='peers'){peers=m.list||[];peers.forEach(p=>{if(p.team!=null&&teamOf(p.dev)<0){}});renderJoin();
+   if(S&&S.phase==='auction'&&S.cur&&!$('vAuction').classList.contains('hide'))renderSquads();if(S&&S.phase==='pick'&&S.pi<0&&!$('vPick').classList.contains('hide'))showPick()}};
+ ws.onclose=e=>{peers=[];if(e.code===4004||e.code===4001){roomInfo=null;try{localStorage.removeItem(KEY+'-room')}catch(x){}}
+  setTimeout(connect,retry);retry=Math.min(retry*2,8000)}}
+setInterval(()=>{if(ws&&ws.readyState===1)ws.send('ping')},20000);
+(async()=>{try{const j=await (await fetch('/api/mode',{cache:'no-store'})).json();mode=j.mode;ips=j.ips||[];port=j.port||0}catch(e){mode=null}
+ if(!mode){$('netMsg').textContent='Phones need the IPL-Mega Auction app or the online link.';$('netMsg').classList.remove('hide');$('bPhones').classList.add('hide');return}
+ try{const r=JSON.parse(localStorage.getItem(KEY+'-room'));if(r&&r.mode===mode&&r.room&&r.key)roomInfo=r}catch(e){}
+ connect();
+ if(mode==='lan')setInterval(async()=>{try{const j=await (await fetch('/api/mode',{cache:'no-store'})).json();ips=j.ips||[];port=j.port||port;renderJoin()}catch(e){}},10000)})();
+
+}
+</script>
+</body>
+</html>
