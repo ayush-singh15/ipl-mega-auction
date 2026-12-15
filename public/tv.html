@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070c1f">
+<title>IPL Mega Auction · TV</title>
+<link rel="icon" href="/icon-64.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* View-only big screen. Nothing here can be clicked to change the game. */
+:root{color-scheme:dark;--bg:#070c1f;--card:#0e1630;--line:rgba(255,255,255,.08);--ink:#f3f5fb;--mute:#8b93b0;--gold:#e3c06e;--ok:#5fd3a0;--bad:#ff7070}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 Inter,system-ui,sans-serif;min-height:100vh;padding:clamp(16px,3vw,36px)}
+h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.1;overflow-wrap:anywhere}
+.hide{display:none!important}.mute{color:var(--mute)}
+.card{background:var(--card);border-radius:22px;padding:clamp(18px,2.4vw,30px)}
+.meta{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.lobby{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,60px);align-items:center;max-width:1300px;margin:0 auto}
+.lobby img{width:min(34vw,380px);border-radius:28px;display:block}
+.qr{width:min(26vw,300px);height:min(26vw,300px);border-radius:18px;background:#fff;display:block}
+.code{font-size:clamp(48px,7vw,92px);font-weight:800;letter-spacing:.14em;line-height:1}
+.tl{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.tl li{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:12px 16px;font-weight:700}
+.auc{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:22px;max-width:1700px;margin:0 auto}
+.pname{font-size:clamp(44px,6.4vw,96px);margin:14px 0 8px;text-wrap:balance}
+.amt{font-size:clamp(56px,7vw,110px);font-weight:800;color:var(--gold);line-height:1;letter-spacing:-.02em}
+.row{display:flex;gap:22px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-top:24px}
+.clock{font-size:clamp(44px,5vw,80px);font-weight:800;font-variant-numeric:tabular-nums}.clock.hot{color:var(--bad)}
+.lead{font-size:clamp(22px,2.4vw,34px);font-weight:800;display:flex;gap:12px;align-items:center;margin-top:14px}
+.say{color:var(--gold);font-weight:700;font-size:22px;min-height:32px;margin-top:10px}
+.side{display:grid;gap:10px;align-content:start;max-height:calc(100vh - 72px);overflow:auto}
+.sq{background:var(--card);border-radius:14px;padding:12px 14px;border-top:3px solid var(--c)}
+.sq .h{display:flex;justify-content:space-between;gap:8px;font-weight:800}.sq .h span{color:var(--gold);white-space:nowrap}
+.sq .s{font-size:14px;color:var(--mute)}
+.sq ol{list-style:none;margin:6px 0 0;padding:0;font-size:14px}.sq li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid var(--line)}
+.stamp{position:fixed;inset:0;display:grid;place-items:center;background:rgba(7,12,31,.86);z-index:20;text-align:center}
+.stamp b{font-size:clamp(90px,14vw,190px);font-weight:800;color:var(--gold);letter-spacing:-.04em;display:block}.stamp.un b{color:var(--bad)}
+.stamp p{font-size:30px;margin:0;color:var(--ink);font-weight:700}
+.ann{position:fixed;left:50%;top:24px;transform:translate(-50%,-160%);opacity:0;visibility:hidden;z-index:30;display:flex;align-items:center;gap:18px;padding:16px 30px 16px 22px;border-radius:18px;background:#0b1229;box-shadow:0 24px 60px rgba(0,0,0,.6),inset 0 0 0 1px var(--line);transition:transform .28s cubic-bezier(.2,.9,.3,1.2),opacity .2s,visibility .2s}
+.ann.show{transform:translate(-50%,0);opacity:1;visibility:visible}.ann i{width:6px;align-self:stretch;border-radius:4px;background:var(--c)}
+.ann b{font-size:clamp(22px,2.6vw,34px);text-transform:uppercase;white-space:nowrap}.ann span{font-size:clamp(30px,3.6vw,50px);font-weight:800;color:var(--gold);white-space:nowrap}
+.paused{position:fixed;inset:0;display:grid;place-items:center;background:rgba(7,12,31,.9);z-index:15;text-align:center}
+.paused h2{font-size:80px}.paused p{font-size:26px;color:var(--mute)}
+.res{max-width:1100px;margin:0 auto}
+.champ{background:var(--gold);color:#1b1404;border-radius:22px;padding:26px 30px;margin:18px 0}.champ b{font-size:clamp(40px,5vw,72px);display:block}
+.st li{display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:24px;font-weight:700}
+.st{list-style:none;padding:0;margin:0}
+@media(max-width:900px){.lobby,.auc{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<section id="vWait" class="paused" style="position:static;min-height:80vh"><div><p id="wMsg">Connecting…</p></div></section>
+<section id="vLobby" class="hide"><div class="lobby"><img src="/logo.jpg" alt="IPL Mega Auction"><div>
+ <div style="display:flex;gap:28px;align-items:center;flex-wrap:wrap"><canvas class="qr" id="qr" width="600" height="600" aria-label="QR code to join"></canvas><div><div class="meta">Scan to join · Room</div><div class="code" id="code"></div><div class="mute" id="url" style="font-size:18px;margin-top:8px"></div></div></div>
+ <ul class="tl" id="teams"></ul></div></div></section>
+<section id="vAuc" class="hide"><div class="auc"><div>
+ <div class="card"><div class="meta" id="lMeta"></div><h1 class="pname" id="lName"></h1><div class="mute" id="lBase" style="font-size:22px"></div></div>
+ <div class="card" style="margin-top:16px"><div class="row"><div><div class="meta" id="bLbl"></div><div class="amt" id="bAmt"></div></div><div class="clock" id="clock"></div></div><div class="lead" id="lead"></div><div class="say" id="say"></div></div>
+ </div><aside class="side" id="side"></aside></div></section>
+<section id="vPick" class="hide res"><h1 style="font-size:56px">Picking Playing XIs</h1><ul class="tl" id="pk"></ul></section>
+<section id="vDone" class="hide res"><h1 style="font-size:56px">Results</h1><div class="champ"><span class="meta" style="color:#4a3a10">Champion</span><b id="champ"></b><span id="champS"></span></div><ol class="st" id="st"></ol></section>
+<div class="stamp hide" id="stamp"><div><b id="stB"></b><p id="stP"></p></div></div>
+<div class="ann" id="ann"><i></i><b id="anT"></b><span id="anA"></span></div>
+<div class="paused hide" id="pause"><div><h2>Paused</h2><p id="pauseM"></p></div></div>
+<script src="/players.js"></script>
+<script src="/qr.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=l=>l>=100?'₹'+(+(l/100).toFixed(2))+' Cr':'₹'+l+' L';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ROLE={BAT:'Batter',AR:'All-rounder',WK:'Wicketkeeper',BOWL:'Bowler'};
+const ROOM=(location.pathname.match(/\/tv\/([A-Za-z]{4})/)||[])[1]?.toUpperCase()||'';
+let S=null,got=0,lastFlash=null,lastBid=null,qrDone=false,annT=null,retry=800;
+function show(v){['vWait','vLobby','vAuc','vPick','vDone'].forEach(x=>$(x).classList.toggle('hide',x!==v))}
+function connect(){const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+ROOM+'?tv=1');
+ ws.onopen=()=>{retry=800};ws.onmessage=e=>{if(e.data==='pong')return;let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.t==='state'){S=m.s;got=Date.now();render()}};
+ ws.onclose=e=>{if(e.code===4004){show('vWait');$('wMsg').textContent='This room has ended.';return}setTimeout(connect,retry);retry=Math.min(retry*2,5000)};
+ setInterval(()=>{if(ws.readyState===1)ws.send('ping')},20000)}
+const live=()=>S.teams.map((t,k)=>({t,k})).filter(x=>!x.t.gone);
+let primed=false;
+function render(){
+ if(!primed){primed=true;lastFlash=S.flash?S.flash.id:0;lastBid=S.lastBid?S.lastBid.id:0}
+ if(S.phase==='lobby'){show('vLobby');$('code').textContent=ROOM;const url=location.origin+'/r/'+ROOM;$('url').textContent=url.replace(/^https?:\/\//,'');
+  if(!qrDone){qrDone=true;const c=$('qr'),ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,600,600);try{const q=new QRLib.QRCode(-1,QRLib.ECL.M);q.addData(url);q.make();const n=q.getModuleCount(),s=Math.floor(600/(n+8)),o=Math.floor((600-s*n)/2);ctx.fillStyle='#070c1f';for(let r=0;r<n;r++)for(let x=0;x<n;x++)if(q.isDark(r,x))ctx.fillRect(o+x*s,o+r*s,s,s)}catch(e){}}
+  $('teams').innerHTML=live().map(({t})=>`<li><span class="dot" style="background:${t.c}"></span>${esc(t.n)}${t.uid===S.admin?' <span class="mute" style="font-size:13px">HOST</span>':''}</li>`).join('')||'<li class="mute">Waiting for teams…</li>';return}
+ if(S.phase==='auction'&&S.cur){show('vAuc');const c=S.cur,p=P[c.i];
+  $('lMeta').textContent=[ROLE[p.r],p.os?p.c:'India',p.S==='L'?'Legend':p.S==='R'?'Retained · '+p.T:'Auction list'].join(' · ');
+  $('lName').textContent=p.n;$('lBase').textContent=`Base ${fmt(p.b)} · Lot ${Math.min(S.lots.pos+1,S.lots.total)}/${S.lots.total}${S.lots.round===2?' · Accelerated':''}`;
+  $('bLbl').textContent=c.lead==null?'Opening bid':'Current bid';$('bAmt').textContent=fmt(c.bid);
+  $('lead').innerHTML=c.lead==null?'<span class="mute">No bids yet</span>':`<span class="dot" style="background:${S.teams[c.lead].c}"></span>${esc(S.teams[c.lead].n)}`;
+  $('say').textContent=S.say||'';
+  $('side').innerHTML=live().map(({t})=>`<div class="sq" style="--c:${t.c}"><div class="h"><span style="color:var(--ink)">${esc(t.n)}</span><span>${fmt(t.purse)}</span></div><div class="s">${t.sq.length}/${S.cfg.max} players${t.on?'':' · offline'}</div><ol>${t.sq.slice(-4).reverse().map(x=>`<li><span>${esc(P[x.i].n)}</span><span class="mute">${fmt(x.pr)}</span></li>`).join('')}</ol></div>`).join('');
+  const paused=S.pause.admin||S.pause.away.length;$('pause').classList.toggle('hide',!paused);
+  $('pauseM').textContent=S.pause.away.length?'Waiting for '+S.pause.away.map(k=>S.teams[k].n).join(', '):'';
+  const f=S.flash;if(f&&f.id!==lastFlash){lastFlash=f.id;{const st=$('stamp');st.className='stamp'+(f.sold?'':' un');$('stB').textContent=f.sold?'Sold':'Unsold';$('stP').textContent=f.sold?`${P[f.i].n} · ${S.teams[f.k].n} · ${fmt(f.pr)}`:P[f.i].n;setTimeout(()=>st.classList.add('hide'),1500)}}
+  const b=S.lastBid;if(b&&b.id!==lastBid){lastBid=b.id;{const el=$('ann');el.style.setProperty('--c',S.teams[b.k].c);$('anT').textContent=S.teams[b.k].n;$('anA').textContent=fmt(b.a);el.classList.remove('show');void el.offsetWidth;el.classList.add('show');annT=Date.now()}}
+  tick();return}
+ $('pause').classList.add('hide');$('ann').classList.remove('show');
+ if(S.phase==='pick'){show('vPick');$('pk').innerHTML=live().map(({t})=>`<li><span class="dot" style="background:${t.c}"></span>${esc(t.n)}<span style="margin-left:auto;color:${t.lk?'var(--ok)':'var(--mute)'}">${t.lk?'Locked ✓':'Picking…'}</span></li>`).join('');return}
+ if(S.phase==='done'&&S.res){show('vDone');const r=S.res,top=r.order[0];$('champ').textContent=S.teams[top].n;$('champS').textContent=`Strongest Playing XI · ${r.score[top]}`;
+  $('st').innerHTML=r.order.map((k,i)=>`<li><span><span class="dot" style="background:${S.teams[k].c};margin-right:12px"></span>${i+1}. ${esc(S.teams[k].n)}</span><span style="color:var(--gold)">${r.score[k]}</span></li>`).join('')}}
+function tick(){if(!S||S.phase!=='auction'||!S.cur)return;const c=S.cur;
+ if(!c.t||c.done||(c.endIn==null&&c.rem==null)){$('clock').textContent='';return}
+ const left=c.endIn!=null?Math.max(0,c.endIn-(Date.now()-got)):c.rem,s=Math.ceil(left/1000);$('clock').textContent=c.endIn==null?'II':s;$('clock').classList.toggle('hot',s<=3)}
+setInterval(tick,200);
+setInterval(()=>{if(annT&&Date.now()-annT>1600){annT=0;$('ann').classList.remove('show')}},250);
+if(ROOM)connect();else $('wMsg').textContent='Open this from a room link: /tv/CODE';
+}
+</script>
+</body>
+</html>

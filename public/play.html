@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070c1f">
+<title>IPL Mega Auction</title>
+<link rel="icon" href="/icon-64.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* One screen per moment. Midnight, white, one gold accent. */
+:root{color-scheme:dark;--bg:#070c1f;--card:#0e1630;--card2:#141e3e;--line:rgba(255,255,255,.08);--ink:#f3f5fb;--mute:#8b93b0;--gold:#e3c06e;--ok:#5fd3a0;--bad:#ff7070;--tc:#e3c06e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,sans-serif}
+body{padding:max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));min-height:100vh;max-width:560px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:0 16px;font-weight:600;background:var(--card2);touch-action:manipulation}
+button:disabled{opacity:.35}
+button:active:not(:disabled){transform:scale(.98)}
+select,input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:46px;padding:0 12px;font-size:16px;width:100%}
+.hide{display:none!important}.mute{color:var(--mute)}.small{font-size:14px}
+h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.bar{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.bar img{width:30px;height:30px;border-radius:8px}
+.bar .tn{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.bar .tn i{width:8px;height:8px;border-radius:50%;background:var(--tc);flex:none}
+.bar .ed{min-height:34px;padding:0 10px;font-size:13px;background:none;color:var(--mute)}
+.bar .purse{font-weight:700;color:var(--gold);white-space:nowrap}
+.net{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#3a1a22;color:#ffb3b3;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;z-index:60}
+
+.center{min-height:80vh;display:grid;place-items:center;text-align:center}
+.logo{width:128px;height:128px;border-radius:26px;display:block;margin:0 auto 18px}
+.card{background:var(--card);border-radius:20px;padding:18px}
+.big{width:100%;min-height:58px;margin-top:14px;border-radius:16px;background:var(--gold);color:#1b1404;font-size:18px;font-weight:800}
+.ghost{background:none;border:1px solid var(--line);color:var(--mute)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.meta{font-size:12.5px;letter-spacing:.05em;color:var(--mute);text-transform:uppercase;font-weight:700}
+.status{margin-top:12px;min-height:20px;font-size:14px;text-align:center;color:var(--mute)}
+.status.bad{color:var(--bad)}.status.good{color:var(--ok)}
+
+/* lobby */
+.roomc{display:flex;align-items:center;gap:14px}
+.code{font-size:40px;font-weight:800;letter-spacing:.12em;line-height:1}
+.qr{display:block;width:220px;height:220px;margin:14px auto 0;border-radius:14px;background:#fff}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.tl li:last-child{border-bottom:0}
+.tl li .dot{width:10px;height:10px;border-radius:50%;flex:none}
+.tl li .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl li small{color:var(--mute);font-weight:500;margin-left:6px}
+.tl li .off{font-size:12px;color:var(--bad);font-weight:600}
+.tl li button{min-height:32px;padding:0 10px;font-size:13px}
+.badge{font-size:10.5px;font-weight:800;background:var(--gold);color:#1b1404;border-radius:5px;padding:1px 5px;margin-left:6px;vertical-align:middle}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts label{display:grid;gap:4px;font-size:12.5px;font-weight:700;color:var(--mute)}
+.pools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pools label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:40px;font-weight:600;font-size:14px}
+.pools input{accent-color:#e3c06e;width:17px;height:17px}
+.sect{margin-top:12px}
+
+/* auction */
+.pname{font-size:clamp(26px,8vw,34px);margin:6px 0 2px;overflow-wrap:anywhere}
+.base{font-size:14px;color:var(--mute)}
+.bidrow{display:flex;align-items:flex-end;justify-content:space-between;margin-top:18px;gap:12px}
+.amt{font-size:clamp(36px,11vw,46px);font-weight:800;color:var(--gold);line-height:1;letter-spacing:-.02em}
+.amt.pulse{animation:pulse .5s ease}
+@keyframes pulse{0%{transform:scale(1.12)}100%{transform:scale(1)}}
+.clock{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.clock.hot{color:var(--bad)}
+.lead{margin-top:8px;font-size:15px;color:var(--mute);font-weight:600}
+.lead.me{color:var(--ok)}
+.say{margin-top:6px;font-size:14px;color:var(--gold);font-weight:600;min-height:20px}
+.tbar{height:3px;background:var(--line);border-radius:3px;margin-top:12px;overflow:hidden}.tbar i{display:block;height:100%;background:var(--gold);transform-origin:left}
+.tbar.hot i{background:var(--bad)}
+.bid{width:100%;min-height:66px;margin-top:16px;border-radius:18px;background:var(--gold);color:#1b1404;font-size:21px;font-weight:800}
+.jumps{display:flex;gap:8px;margin-top:10px;overflow-x:auto;padding-bottom:2px}
+.jumps button{flex:1 0 auto;min-height:44px;padding:0 12px;font-size:14px;border-radius:12px;background:var(--card)}
+.cust{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+.ghost.on{border-color:var(--bad);color:var(--bad)}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.links button{background:none;border:1px solid var(--line);font-size:14px;color:var(--mute);min-height:44px}
+.hostbar{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.hostbar .hb{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.hostbar .hb button{flex:1 0 auto;min-height:40px;font-size:14px;padding:0 12px}
+.hostbar .hb select{flex:1 0 110px;width:auto;min-height:40px}
+.hostbar .hb .pri{background:var(--gold);color:#1b1404;font-weight:800}
+
+.toast{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translate(-50%,-160%);opacity:0;visibility:hidden;z-index:50;display:flex;align-items:center;gap:12px;padding:12px 18px 12px 14px;border-radius:16px;background:#0b1229;box-shadow:0 18px 40px rgba(0,0,0,.6),inset 0 0 0 1px var(--line);transition:transform .25s cubic-bezier(.2,.9,.3,1.2),opacity .2s,visibility .2s;pointer-events:none;max-width:94vw}
+.toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
+.toast i{width:5px;align-self:stretch;border-radius:3px;background:var(--c)}
+.toast b{font-size:15px;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast span{font-size:22px;font-weight:800;color:var(--gold);white-space:nowrap}
+
+.over{position:fixed;inset:0;background:#070c1f;z-index:40;display:grid;place-items:center;padding:24px;text-align:center}
+.over .box{width:min(420px,100%)}
+.over h2{font-size:30px}
+.over button{width:100%;margin-top:10px}
+
+.sheet{position:fixed;inset:0;background:rgba(3,6,18,.6);display:flex;align-items:flex-end;justify-content:center;z-index:45}
+.sheet>div{background:var(--card);width:min(560px,100%);max-height:84vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom))}
+.sheet .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sheet .hd button{min-height:36px;background:none;color:var(--mute)}
+.ll{list-style:none;margin:0;padding:0}
+.ll li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.ll li small{color:var(--mute);margin-left:6px}
+.ll li span:last-child{white-space:nowrap;color:var(--mute)}
+.team{border-bottom:1px solid var(--line);padding:4px 0}
+.team summary{display:flex;justify-content:space-between;gap:10px;padding:10px 0;cursor:pointer;list-style:none;font-weight:600}
+.team summary::-webkit-details-marker{display:none}
+.team summary>span{color:var(--gold);white-space:nowrap}
+.team summary i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle}
+
+.flash{position:fixed;inset:0;display:grid;place-items:center;background:rgba(7,12,31,.92);z-index:55;text-align:center;padding:24px}
+.flash b{display:block;font-size:56px;font-weight:800;letter-spacing:-.03em}
+.flash.sold b{color:var(--gold)}.flash.un b{color:var(--bad)}
+.flash p{font-size:18px;color:var(--mute);margin:8px 0 0}
+
+/* XI */
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.pill{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-weight:600;font-size:13px;color:var(--mute)}
+.pill.good{border-color:rgba(95,211,160,.5);color:var(--ok)}.pill.bad{border-color:rgba(255,112,112,.5);color:var(--bad)}
+.ph{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:16px 0 6px;font-weight:700}
+.pk{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;min-height:54px;margin-bottom:6px;background:var(--card)}
+.pk small{color:var(--mute);font-weight:500}
+.pk.on{background:rgba(227,192,110,.14);box-shadow:inset 0 0 0 1px var(--gold)}
+.pk.on b::after{content:" ✓";color:var(--gold)}
+.od{list-style:none;margin:12px 0 0;padding:0}
+.od li{display:grid;grid-template-columns:36px 28px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;gap:2px 8px;padding:10px 8px;margin-bottom:6px;background:var(--card);border-radius:14px}
+.od .grip{grid-row:1/3;display:grid;place-items:center;height:100%;min-height:44px;color:var(--mute);font-size:20px;touch-action:none;cursor:grab;user-select:none}
+.od .no{grid-row:1/3;font-weight:800;font-size:18px;text-align:center;line-height:1}.od .no small{display:block;font-size:9px;color:var(--gold);font-weight:700;letter-spacing:.04em}
+.od .nm{font-weight:700}.od .nm small{color:var(--mute);font-weight:500}
+.od .tags{display:flex;gap:6px}.od .tags button{min-height:32px;padding:0 10px;font-size:13px;border-radius:9px;background:var(--card2)}
+.od .tags button.on{background:var(--gold);color:#1b1404}
+.od li.dragging{position:fixed;z-index:40;box-shadow:0 18px 40px rgba(0,0,0,.5);opacity:.95}
+.od li.slot{background:none;border:1px dashed var(--line)}
+.tg{font-size:10.5px;font-weight:800;background:var(--gold);color:#1b1404;border-radius:5px;padding:1px 5px;margin-left:5px;vertical-align:middle}
+.champ{background:var(--gold);color:#1b1404}.champ .meta{color:#4a3a10}
+</style>
+</head>
+<body>
+
+<section id="vConn" class="center"><div><img class="logo" src="/logo.jpg" alt="IPL Mega Auction"><p class="mute" id="connMsg">Connecting…</p><a href="/" class="mute small hide" id="homeLink">Back to start</a></div></section>
+
+<section id="vJoin" class="hide">
+ <img class="logo" src="/logo.jpg" alt="IPL Mega Auction" style="width:110px;height:110px;margin-top:8px">
+ <div class="card">
+  <div class="meta">Room <span id="jRoom"></span></div>
+  <h2 style="margin:6px 0 12px">Name your team</h2>
+  <input type="text" id="jName" maxlength="24" placeholder="e.g. Chhattarpur Chargers" autocomplete="off">
+  <button class="big" id="jGo">Join auction</button>
+  <div class="status" id="jStatus"></div>
+ </div>
+</section>
+
+<section id="vLobby" class="hide">
+ <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="lbName"></span></span><button class="ed" id="lbRen">Edit</button></div>
+ <div class="card">
+  <div class="roomc"><div style="flex:1"><div class="meta">Room</div><div class="code" id="lbCode"></div></div><button id="lbShare" class="pri" style="background:var(--gold);color:#1b1404;font-weight:800">Invite</button></div>
+  <button class="ghost" id="lbQrT" style="width:100%;margin-top:12px">Show QR code</button>
+  <canvas class="qr hide" id="lbQr" width="440" height="440" aria-label="QR code to join this room"></canvas>
+  <p class="mute small" style="margin:12px 0 0">Big screen (optional): open <b id="lbTv" style="color:var(--ink)"></b> on a TV or laptop.</p>
+ </div>
+ <div class="card sect"><div class="meta" id="lbCount" style="margin-bottom:4px"></div><ul class="tl" id="lbTeams"></ul></div>
+ <div class="card sect" id="lbSet">
+  <div class="meta" style="margin-bottom:10px">Rules</div>
+  <div class="opts">
+   <label>Purse<select id="cPurse"><option value="2500">₹25 Cr</option><option value="5000">₹50 Cr</option><option value="7500">₹75 Cr</option><option value="10000">₹100 Cr</option><option value="12000">₹120 Cr</option></select></label>
+   <label>Squad size<select id="cMax"><option>5</option><option>8</option><option>11</option><option>15</option><option>18</option><option>25</option></select></label>
+   <label>Overseas<select id="cOs"><option value="99">No limit</option><option>4</option><option>6</option><option>8</option></select></label>
+   <label>Timer<select id="cT"><option value="0">Off</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select></label>
+   <label style="grid-column:1/-1">Order<select id="cOrd"><option value="shuffle">Shuffle</option><option value="star">Marquee first</option><option value="sets">By role</option></select></label>
+  </div>
+  <div class="pools"><label><input type="checkbox" id="pR">Retained</label><label><input type="checkbox" id="pA">Auction list</label><label><input type="checkbox" id="pL">Legends</label></div>
+ </div>
+ <div class="card sect hide" id="lbSum"><div class="meta" style="margin-bottom:4px">Rules</div><div id="lbSumT" class="small"></div></div>
+ <button class="big" id="lbStart">Start auction</button>
+ <div class="status" id="lbStatus"></div>
+</section>
+
+<section id="vAuc" class="hide">
+ <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="aName"></span></span><span class="purse" id="aPurse"></span></div>
+ <div class="card">
+  <div class="meta" id="pMeta"></div>
+  <h1 class="pname" id="pName"></h1>
+  <div class="base" id="pBase"></div>
+  <div class="bidrow"><div><div class="meta" id="bLbl">Opening bid</div><div class="amt" id="bAmt"></div></div><div class="clock" id="cNum"></div></div>
+  <div class="lead" id="lead"></div>
+  <div class="say" id="say"></div>
+  <div class="tbar" id="tbar"><i id="tfill"></i></div>
+ </div>
+ <div id="bidCtl">
+  <button class="bid" id="bNext">Bid</button>
+  <div class="jumps" id="jumps"></div>
+  <div class="cust hide" id="custRow"><input id="cAmt" type="number" inputmode="decimal" min="0" step="0.05" placeholder="Amount in ₹ Cr"><button id="bCust">Bid</button></div>
+  <div class="row2"><button class="ghost" id="bCustT">Custom amount</button><button class="ghost" id="bPass">Pass</button></div>
+  <div class="status" id="status" aria-live="polite"></div>
+ </div>
+ <p class="mute small hide" id="watching" style="text-align:center;margin-top:14px">You're watching this auction.</p>
+ <div class="links"><button id="openSquad">My squad</button><button id="openTeams">All teams</button></div>
+ <div class="hostbar hide" id="hostbar"><div class="meta">Host controls</div>
+  <div class="hb"><button id="hPause">Pause</button><button id="hUndo">Undo bid</button><button id="hUnsold">Unsold</button><button class="pri" id="hSold">Sold</button></div>
+  <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
+ </div>
+</section>
+
+<section id="vPick" class="hide">
+ <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="pkName"></span></span></div>
+ <h2>Pick your XI</h2>
+ <p class="mute" id="pkNote" style="margin:6px 0 0;font-size:14px"></p>
+ <div class="pills"><span class="pill" id="pkCount"></span><span class="pill" id="pkKeep"></span><span class="pill" id="pkOs"></span></div>
+ <div id="pkList"></div>
+ <button class="big" id="pkNext">Next: batting order</button>
+ <div class="status" id="pkStatus"></div>
+</section>
+
+<section id="vOrder" class="hide">
+ <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="odName"></span></span></div>
+ <h2>Batting order</h2>
+ <p class="mute" style="margin:6px 0 0;font-size:14px">Drag ⋮⋮ to reorder. 1 and 2 open. Tap C, VC, WK.</p>
+ <ol class="od" id="odList"></ol>
+ <div class="status good" id="odHint"></div>
+ <button class="big" id="odLock">Lock XI</button>
+ <div class="row2"><button class="ghost" id="odAuto">Auto-arrange</button><button class="ghost" id="odBack">Change players</button></div>
+</section>
+
+<section id="vWaitXI" class="center hide"><div style="width:100%">
+ <h2 id="wxTitle">XI locked</h2><p class="mute" id="wxMsg">Waiting for the other teams.</p>
+ <div class="card" style="text-align:left;margin-top:14px"><ul class="tl" id="wxTeams"></ul></div>
+ <button class="ghost" id="pkEdit" style="width:100%;margin-top:12px">Edit my XI</button>
+ <button class="big hide" id="hRes">Show results now</button>
+ <p class="mute small hide" id="hResNote">Teams that haven't locked get their best XI picked for them.</p>
+</div></section>
+
+<section id="vDone" class="hide">
+ <img class="logo" src="/logo.jpg" alt="IPL Mega Auction" style="width:96px;height:96px;margin-top:8px">
+ <div class="card champ"><div class="meta">Champion</div><h2 id="champ" style="font-size:28px;margin-top:4px"></h2><div id="champSub" style="font-size:14px;font-weight:600"></div></div>
+ <div class="card sect"><div class="meta" style="margin-bottom:4px">Standings</div><div id="stand"></div></div>
+ <button class="big hide" id="hAgain">New auction with same teams</button>
+ <a class="mute small" href="/" style="display:block;text-align:center;margin-top:16px">Start a different room</a>
+</section>
+
+<div class="over hide" id="over"><div class="box"><h2 id="ovT"></h2><p class="mute" id="ovM"></p><div id="ovB"></div></div></div>
+<div class="sheet hide" id="sheet"><div><div class="hd"><h3 id="shTitle"></h3><button id="shClose">Close</button></div><div id="shBody"></div></div></div>
+<div class="sheet hide" id="nameSheet"><div><div class="hd"><h3>Team name</h3><button id="nmClose">Close</button></div>
+ <input type="text" id="nmIn" maxlength="24"><button class="big" id="nmSave">Save</button></div></div>
+<div class="flash hide" id="flash"><div><b id="flB"></b><p id="flP"></p></div></div>
+<div class="toast" id="toast" aria-live="assertive"><i></i><b id="toT"></b><span id="toA"></span></div>
+<div class="net hide" id="net">Reconnecting…</div>
+
+<script src="/players.js"></script>
+<script src="/qr.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const fmt=l=>l>=100?'₹'+(+(l/100).toFixed(2))+' Cr':'₹'+l+' L';
+const ROLE={BAT:'Batter',AR:'All-rounder',WK:'Wicketkeeper',BOWL:'Bowler'},RK=['BAT','WK','AR','BOWL'],JUMPS=[50,100,200,500,1000];
+const ROOM=(location.pathname.match(/\/r\/([A-Z]{4})/)||[])[1]||'';
+const txt=(id,v)=>{$(id).textContent=v};
+const VIEWS=['vConn','vJoin','vLobby','vAuc','vPick','vOrder','vWaitXI','vDone'];
+function show(id){VIEWS.forEach(x=>$(x).classList.toggle('hide',x!==id))}
+let pid='',key='',ws=null,S=null,ME=null,got=0,lastFlash=null,lastBidSeen=null,statusAt=0,sending=false,wasLead=false,lastLot=null,lastBid=null,dragging=false,step='pick',sel=[],cap=null,vc=null,wk=null,sheetFn=null,retry=800,joined=false;
+try{pid=localStorage.getItem('ipl-pid')||'';if(!pid){pid=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('ipl-pid',pid)}key=localStorage.getItem('ipl-key-'+ROOM)||''}catch(e){pid=String(Math.random()).slice(2)+'x'+Date.now()}
+const T=k=>(S.teams[k]||{}).n||'?';
+const myT=()=>ME&&ME.team>=0?ME.team:-1;
+const me=()=>S.teams[myT()];
+
+/* ---------- connection ---------- */
+function connect(){if(!ROOM){txt('connMsg','Room not found.');$('homeLink').classList.remove('hide');return}
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+ROOM+'?pid='+pid+(key?'&key='+key:''));
+ ws.onopen=()=>{retry=800;$('net').classList.add('hide')};
+ ws.onmessage=e=>{if(e.data==='pong')return;let m;try{m=JSON.parse(e.data)}catch(x){return}
+  if(m.t==='state'){S=m.s;ME=m.me;got=Date.now();render()}else if(m.t==='msg')note(m.text)};
+ ws.onclose=e=>{if(e.code===4004){show('vConn');txt('connMsg','This room has ended or the code is wrong.');$('homeLink').classList.remove('hide');return}
+  if(S)$('net').classList.remove('hide');else txt('connMsg','Reconnecting…');setTimeout(connect,retry);retry=Math.min(retry*2,5000)}}
+setInterval(()=>{if(ws&&ws.readyState===1)ws.send('ping')},20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ws&&ws.readyState>1){retry=300}});
+function send(m){if(ws&&ws.readyState===1){ws.send(JSON.stringify(m));return true}note('Not connected. Retrying…');return false}
+function note(text){const v=S&&S.phase;
+ if(!$('vJoin').classList.contains('hide'))txt('jStatus',text);
+ else if(v==='lobby')status('lbStatus',text,'bad');
+ else if(v==='pick'){txt('pkStatus',text);txt('odHint',text)}
+ else status('status',text,'bad')}
+function status(id,m,c,soft){const el=$(id);el.textContent=m||'';el.className='status '+(c||'');if(!soft)statusAt=Date.now()}
+
+/* ---------- render ---------- */
+let primed=false;
+function render(){if(!S)return;
+ if(!primed){primed=true;lastFlash=S.flash?S.flash.id:0;lastBidSeen=S.lastBid?S.lastBid.id:0}
+ if(S.phase==='lobby'&&sel.length){sel=[];cap=vc=wk=null;step='pick';try{localStorage.removeItem('ipl-xi-'+ROOM+'-'+pid)}catch(e){}}
+ const k=myT();document.documentElement.style.setProperty('--tc',k>=0?S.teams[k].c:'#e3c06e');
+ if(k<0&&S.phase==='lobby')return renderJoin();
+ if(S.phase!=='auction'){$('toast').classList.remove('show');$('over').classList.add('hide')}
+ if(S.phase==='lobby')return renderLobby();
+ if(S.phase==='auction')return renderAuc();
+ if(S.phase==='pick')return renderPick();
+ if(S.phase==='done')return renderDone()}
+
+function renderJoin(){show('vJoin');txt('jRoom',ROOM);const n=S.teams.filter(t=>!t.gone).length;
+ $('jGo').disabled=n>=10;if(n>=10)txt('jStatus','This room is full (10 teams).')}
+$('jGo').onclick=()=>{const n=$('jName').value.trim();if(!n){$('jName').focus();txt('jStatus','Type a team name first.');return}txt('jStatus','Joining…');send({t:'join',n})};
+$('jName').addEventListener('keydown',e=>{if(e.key==='Enter')$('jGo').click()});
+
+function renderLobby(){show('vLobby');const t=me(),adm=ME.admin;
+ txt('lbName',t.n);txt('lbCode',ROOM);txt('lbTv',location.host+'/tv/'+ROOM);
+ const live=S.teams.map((t,k)=>({t,k})).filter(x=>!x.t.gone);
+ txt('lbCount',`${live.length}/10 teams`+(S.watchers?` · ${S.watchers} watching`:''));
+ const ul=$('lbTeams');ul.innerHTML='';
+ live.forEach(({t,k})=>{const li=document.createElement('li'),d=document.createElement('span'),n=document.createElement('span');d.className='dot';d.style.background=t.c;n.className='nm';n.textContent=t.n;
+  if(k===myT()){const s=document.createElement('small');s.textContent='(you)';n.append(s)}
+  if(t.uid===S.admin){const b=document.createElement('span');b.className='badge';b.textContent='HOST';n.append(b)}
+  li.append(d,n);if(!t.on){const o=document.createElement('span');o.className='off';o.textContent='offline';li.append(o)}
+  if(adm&&k!==myT()){const x=document.createElement('button');x.textContent='Remove';x.className='ghost';x.onclick=()=>{if(x.dataset.sure){send({t:'host',k:'kick',team:k})}else{x.dataset.sure=1;x.textContent='Sure?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Remove'},2500)}};li.append(x)}
+  ul.append(li)});
+ const c=S.cfg;$('lbSet').classList.toggle('hide',!adm);$('lbSum').classList.toggle('hide',adm);
+ if(adm){const set=(id,v)=>{if(document.activeElement!==$(id))$(id).value=String(v)};set('cPurse',c.purse);set('cMax',c.max);set('cOs',c.os);set('cT',c.t);set('cOrd',c.order);$('pA').checked=c.pools.A;$('pL').checked=c.pools.L;$('pR').checked=c.pools.R}
+ else txt('lbSumT',`${fmt(c.purse)} purse · ${c.max} players · ${c.os>=99?'no overseas limit':c.os+' overseas'} · ${c.t?c.t+' sec timer':'no timer'}`);
+ $('lbStart').classList.toggle('hide',!adm);$('lbStart').disabled=live.length<2;
+ if(Date.now()-statusAt>3000)status('lbStatus',adm?(live.length<2?'Invite at least one friend to start.':''):'Waiting for the host to start.','',true)}
+['cPurse','cMax','cOs','cT','cOrd','pA','pL','pR'].forEach(id=>$(id).addEventListener('change',()=>send({t:'cfg',cfg:{purse:+$('cPurse').value,max:+$('cMax').value,os:+$('cOs').value,t:+$('cT').value,order:$('cOrd').value,pools:{A:$('pA').checked,L:$('pL').checked,R:$('pR').checked}}})));
+$('lbStart').onclick=()=>send({t:'start'});
+const joinURL=()=>location.origin+'/r/'+ROOM;
+$('lbShare').onclick=async()=>{const url=joinURL();try{if(navigator.share){await navigator.share({title:'IPL Mega Auction',text:`Join my IPL auction. Room ${ROOM}`,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(url);status('lbStatus','Link copied. Paste it in WhatsApp.','good')}catch(e){status('lbStatus',url,'good')}};
+let qrDone=false;
+$('lbQrT').onclick=()=>{const c=$('lbQr');c.classList.toggle('hide');$('lbQrT').textContent=c.classList.contains('hide')?'Show QR code':'Hide QR code';
+ if(!qrDone){qrDone=true;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);try{const q=new QRLib.QRCode(-1,QRLib.ECL.M);q.addData(joinURL());q.make();const n=q.getModuleCount(),s=Math.floor(c.width/(n+8)),o=Math.floor((c.width-s*n)/2);ctx.fillStyle='#070c1f';for(let r=0;r<n;r++)for(let x=0;x<n;x++)if(q.isDark(r,x))ctx.fillRect(o+x*s,o+r*s,s,s)}catch(e){}}};
+
+/* ---------- auction ---------- */
+function room(t){const p=P[S.cur.i];return t.sq.length<S.cfg.max&&!(p.os&&osN(t)>=S.cfg.os)}
+const osN=t=>t.sq.filter(x=>P[x.i].os).length;
+const running=()=>!S.pause.admin&&!S.pause.away.length;
+function base(){const c=S.cur;return c.lead==null?P[c.i].b:c.bid}
+function why(a){const c=S.cur,k=myT(),t=S.teams[k];if(c.done)return'Gavel is down…';if(!running())return'Paused';if(c.lead===k)return"You're leading";if(c.ps.includes(k))return'You passed on this player';
+ if(t.sq.length>=S.cfg.max)return'Squad full';if(P[c.i].os&&osN(t)>=S.cfg.os)return'Overseas slots full';if(t.purse<a)return'Not enough purse';return''}
+function renderAuc(){show('vAuc');const c=S.cur,k=myT(),player=k>=0;
+ if(!c)return;
+ const p=P[c.i],t=player?S.teams[k]:null;
+ txt('aName',player?t.n:'Watching · Room '+ROOM);txt('aPurse',player?fmt(t.purse):'');
+ txt('pMeta',[ROLE[p.r],p.os?p.c:'India',p.S==='L'?'Legend':p.S==='R'?'Retained · '+p.T:'Auction list'].join(' · '));
+ txt('pName',p.n);txt('pBase',`Base ${fmt(p.b)} · Lot ${Math.min(S.lots.pos+1,S.lots.total)}/${S.lots.total}${S.lots.round===2?' · Accelerated':''}`);
+ txt('bLbl',c.lead==null?'Opening bid':'Current bid');txt('bAmt',fmt(c.bid));
+ if(lastBid!==null&&lastLot===c.lot&&lastBid!==c.bid){const a=$('bAmt');a.classList.remove('pulse');void a.offsetWidth;a.classList.add('pulse')}
+ const L=$('lead');L.className='lead'+(player&&c.lead===k?' me':'');L.textContent=c.lead==null?'No bids yet':player&&c.lead===k?"You're leading":'Leading · '+T(c.lead);
+ txt('say',S.say||'');
+ if(player&&wasLead&&c.lead!==k&&c.lead!=null&&lastLot===c.lot){try{navigator.vibrate&&navigator.vibrate([80,40,80])}catch(e){}}
+ wasLead=player&&c.lead===k;lastLot=c.lot;lastBid=c.bid;
+ $('bidCtl').classList.toggle('hide',!player);$('watching').classList.toggle('hide',player);$('openSquad').classList.toggle('hide',!player);
+ if(player){const r0=why(c.next);$('bNext').disabled=!!r0;$('bNext').textContent=r0&&c.lead===k?"You're leading":`Bid ${fmt(c.next)}`;
+  $('jumps').innerHTML='';JUMPS.forEach(j=>{const b=document.createElement('button');b.textContent='+'+fmt(j);b.disabled=!!why(base()+j);b.onclick=()=>tap(b,{t:'bid',m:'jump',j,lot:c.lot},`Bid ${fmt(base()+j)}…`);$('jumps').append(b)});
+  $('bCust').disabled=!!r0;
+  const pd=c.ps.includes(k);$('bPass').classList.toggle('on',pd);$('bPass').textContent=pd?'Passed · undo':'Pass';$('bPass').disabled=c.done||c.lead===k||!room(t)||!running();
+  if(Date.now()-statusAt>2500)status('status',r0&&c.lead!==k&&r0!=='Paused'&&r0!=='Gavel is down…'?r0:'','',true)}
+ // host
+ $('hostbar').classList.toggle('hide',!ME.admin);
+ if(ME.admin){$('hPause').textContent=S.pause.admin?'Resume':'Pause';$('hUndo').disabled=c.done||!c.h;$('hSold').disabled=c.done||c.lead==null;$('hUnsold').disabled=c.done;if(document.activeElement!==$('hT'))$('hT').value=String(S.cfg.t)}
+ overlay();flashCheck();toastCheck();tickClock();if(!$('sheet').classList.contains('hide')&&sheetFn)sheetFn()}
+function overlay(){const o=$('over'),B=$('ovB');B.innerHTML='';
+ if(S.phase!=='auction'||running()){o.classList.add('hide');return}
+ o.classList.remove('hide');
+ if(S.pause.away.length){const names=S.pause.away.map(T);txt('ovT','Paused');txt('ovM',`Waiting for ${names.join(', ')} to come back.`+(ME.admin?'':' The host can remove them and carry on.'));
+  if(ME.admin)S.pause.away.forEach(k=>{const b=document.createElement('button');b.className='big';b.textContent=`Remove ${T(k)} and continue`;b.onclick=()=>{b.disabled=true;send({t:'host',k:'kick',team:k})};B.append(b);
+   const n=document.createElement('p');n.className='mute small';n.textContent=`Their ${S.teams[k].sq.length} players go back into the auction.`;B.append(n)});
+  if(ME.admin&&S.pause.admin){}}
+ else{txt('ovT','Paused');txt('ovM',ME.admin?'':'The host paused the auction.')}
+ if(ME.admin&&S.pause.admin){const b=document.createElement('button');b.className=S.pause.away.length?'ghost':'big';b.textContent='Resume';b.onclick=()=>send({t:'host',k:'pause',on:false});B.append(b)}}
+function flashCheck(){const f=S.flash;if(!f||f.id===lastFlash)return;lastFlash=f.id;if(Date.now()-got>2500)return;
+ const el=$('flash'),k=myT();el.className='flash '+(f.sold?'sold':'un');txt('flB',f.sold?(f.k===k?'Yours':'Sold'):'Unsold');txt('flP',f.sold?`${P[f.i].n} · ${T(f.k)} · ${fmt(f.pr)}`:P[f.i].n);
+ el.classList.remove('hide');if(f.sold&&f.k===k){try{navigator.vibrate&&navigator.vibrate(220)}catch(e){}}setTimeout(()=>el.classList.add('hide'),1500)}
+let toT=null,toAt=0;
+setInterval(()=>{if(toAt&&Date.now()-toAt>1500){toAt=0;$('toast').classList.remove('show')}},250);
+function toastCheck(){const b=S.lastBid;if(!b||b.id===lastBidSeen)return;lastBidSeen=b.id;if(Date.now()-got>2500)return;
+ const el=$('toast');el.style.setProperty('--c',S.teams[b.k].c);txt('toT',S.teams[b.k].n);txt('toA',fmt(b.a));el.classList.remove('show');void el.offsetWidth;el.classList.add('show');toAt=Date.now()}
+function tickClock(){if(!S||S.phase!=='auction'||!S.cur)return;const c=S.cur;
+ if(!c.t||c.done||(c.endIn==null&&c.rem==null)){txt('cNum','');$('tbar').classList.add('hide');return}$('tbar').classList.remove('hide');
+ const left=c.endIn!=null?Math.max(0,c.endIn-(Date.now()-got)):c.rem,s=Math.ceil(left/1000);txt('cNum',c.endIn==null?'II':s);
+ $('cNum').classList.toggle('hot',s<=3);$('tbar').classList.toggle('hot',s<=3);$('tfill').style.transform=`scaleX(${Math.min(1,left/((c.t+5)*1000))})`}
+setInterval(tickClock,200);
+function tap(b,d,msg){if(sending)return;sending=true;b.disabled=true;status('status',msg||'Sent','good');send(d);setTimeout(()=>{sending=false;b.disabled=false},450)}
+$('bNext').onclick=()=>tap($('bNext'),{t:'bid',m:'next',lot:S.cur.lot},`Bid ${fmt(S.cur.next)}…`);
+$('bCustT').onclick=()=>{$('custRow').classList.toggle('hide');if(!$('custRow').classList.contains('hide'))$('cAmt').focus()};
+$('bCust').onclick=()=>{const v=parseFloat($('cAmt').value);if(!(v>0)){status('status','Type an amount in crores, like 7.5','bad');return}const a=Math.round(v*100);
+ if(a<S.cur.next){status('status',`Minimum is ${fmt(S.cur.next)}`,'bad');return}if(me().purse<a){status('status','Not enough purse','bad');return}
+ $('cAmt').value='';$('custRow').classList.add('hide');tap($('bCust'),{t:'bid',m:'abs',a,lot:S.cur.lot},`Bid ${fmt(a)}…`)};
+$('bPass').onclick=()=>{const on=!S.cur.ps.includes(myT());tap($('bPass'),{t:'pass',on,lot:S.cur.lot},on?'Passed':'Back in')};
+$('hPause').onclick=()=>send({t:'host',k:'pause',on:!S.pause.admin});
+$('hUndo').onclick=()=>send({t:'host',k:'undo'});
+$('hSold').onclick=()=>send({t:'host',k:'sold'});
+$('hUnsold').onclick=()=>send({t:'host',k:'unsold'});
+$('hT').onchange=()=>send({t:'host',k:'timer',t:+$('hT').value});
+$('hEnd').onclick=()=>{const b=$('hEnd');if(b.dataset.sure){send({t:'host',k:'end'})}else{b.dataset.sure=1;b.textContent='End now?';setTimeout(()=>{delete b.dataset.sure;b.textContent='End auction'},2500)}};
+
+/* ---------- sheets ---------- */
+function li(name,sub,right){const l=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');a.textContent=name;if(sub){const s=document.createElement('small');s.textContent=sub;a.append(s)}b.textContent=right;l.append(a,b);return l}
+function openSheet(title,fn){txt('shTitle',title);sheetFn=fn;fn();$('sheet').classList.remove('hide')}
+$('shClose').onclick=()=>{$('sheet').classList.add('hide');sheetFn=null};$('sheet').onclick=e=>{if(e.target===$('sheet'))$('shClose').onclick()};
+const sqList=t=>{const ol=document.createElement('ol');ol.className='ll';t.sq.slice().reverse().forEach(x=>{const p=P[x.i];ol.append(li(p.n,p.r+(p.os?' · OS':''),fmt(x.pr)))});if(!t.sq.length)ol.append(li('No buys yet','',''));return ol};
+$('openSquad').onclick=()=>openSheet('My squad',()=>{const t=me();if(!t)return;const w=document.createElement('div'),ol=document.createElement('ol');ol.className='ll';
+ ol.append(li(`${t.sq.length}/${S.cfg.max} players · ${osN(t)} overseas`,'',fmt(t.purse)+' left'));w.append(ol,sqList(t));$('shBody').replaceChildren(w)});
+const openT=new Set();
+$('openTeams').onclick=()=>openSheet('All teams',()=>{const box=document.createElement('div');
+ S.teams.forEach((t,k)=>{if(t.gone)return;const d=document.createElement('details');d.className='team';d.open=openT.has(k);d.ontoggle=()=>{d.open?openT.add(k):openT.delete(k)};
+  const s=document.createElement('summary'),a=document.createElement('b'),i=document.createElement('i'),r=document.createElement('span');i.style.background=t.c;a.append(i,document.createTextNode(t.n+(k===myT()?' (you)':'')+(t.on?'':' · offline')));r.textContent=`${fmt(t.purse)} · ${t.sq.length}`;s.append(a,r);d.append(s,sqList(t));box.append(d)});
+ $('shBody').replaceChildren(box)});
+function openName(){if(myT()<0)return;$('nmIn').value=me().n;$('nameSheet').classList.remove('hide');setTimeout(()=>$('nmIn').focus(),50)}
+$('lbRen').onclick=openName;$('nmClose').onclick=()=>$('nameSheet').classList.add('hide');
+$('nmSave').onclick=()=>{const n=$('nmIn').value.trim();if(!n)return;send({t:'name',n});$('nameSheet').classList.add('hide')};
+
+/* ---------- Playing XI ---------- */
+function target(t){const ind=t.sq.filter(x=>!P[x.i].os).length,ov=t.sq.length-ind;return Math.min(11,ind+Math.min(4,ov))}
+const has=(t,i)=>t.sq.some(x=>x.i===i);
+function keep(){try{localStorage.setItem('ipl-xi-'+ROOM+'-'+pid,JSON.stringify({sel,cap,vc,wk}))}catch(e){}}
+function load(t){if(sel.length)return;try{const o=JSON.parse(localStorage.getItem('ipl-xi-'+ROOM+'-'+pid)||'null');if(o){sel=(o.sel||[]).filter(i=>has(t,i));cap=o.cap;vc=o.vc;wk=o.wk}}catch(e){}}
+function pickOK(t){const tg=target(t),ps=sel.map(i=>P[i]),os=ps.filter(p=>p.os).length,hasWK=t.sq.some(x=>P[x.i].r==='WK');return ps.length===tg&&os<=4&&(ps.some(p=>p.r==='WK')||!hasWK)}
+function fixRoles(){if(!sel.includes(cap))cap=null;if(!sel.includes(vc)||vc===cap)vc=null;const w=sel.filter(i=>P[i].r==='WK');if(!w.includes(wk))wk=w.length===1?w[0]:null}
+function roleWhy(){if(!sel.includes(cap))return'Tap C to pick your captain';if(sel.length>1&&!sel.includes(vc))return'Tap VC to pick your vice-captain';const w=sel.filter(i=>P[i].r==='WK');if(w.length&&!w.includes(wk))return'Tap WK on your keeper';return''}
+function renderPick(){const k=myT(),t=me();
+ if(k<0||t.lk||!t.sq.length)return waitXI();
+ load(t);fixRoles();if(step==='order'&&pickOK(t))return drawOrder(t);step='pick';drawPick(t)}
+function waitXI(){show('vWaitXI');const k=myT(),t=k>=0?me():null;
+ txt('wxTitle',!t?'Teams are picking':!t.sq.length?'No players bought':'XI locked');
+ const n=S.teams.filter(x=>!x.gone&&!x.lk).length;txt('wxMsg',n?`Waiting for ${n} team${n>1?'s':''}.`:'Results coming up…');
+ const ul=$('wxTeams');ul.innerHTML='';S.teams.forEach(x=>{if(x.gone)return;const l=document.createElement('li'),d=document.createElement('span'),nm=document.createElement('span'),s=document.createElement('span');d.className='dot';d.style.background=x.c;nm.className='nm';nm.textContent=x.n;s.className='small '+(x.lk?'':'mute');s.style.color=x.lk?'var(--ok)':'';s.textContent=x.lk?'Locked ✓':x.on?'Picking…':'Offline';l.append(d,nm,s);ul.append(l)});
+ $('pkEdit').classList.toggle('hide',!t||!t.sq.length);$('hRes').classList.toggle('hide',!ME.admin);$('hResNote').classList.toggle('hide',!ME.admin)}
+function drawPick(t){show('vPick');txt('pkName',t.n);const tg=target(t),ps=sel.map(i=>P[i]),os=ps.filter(p=>p.os).length,w=ps.filter(p=>p.r==='WK').length,hasWK=t.sq.some(x=>P[x.i].r==='WK');
+ txt('pkNote',tg<11?`Your squad can field ${tg} under the rules.`:'11 players · at least 1 keeper · max 4 overseas');
+ txt('pkCount',`${ps.length}/${tg}`);$('pkCount').className='pill '+(ps.length===tg?'good':'');
+ txt('pkKeep',hasWK?(w?'Keeper ✓':'Keeper needed'):'No keeper');$('pkKeep').className='pill '+(w||!hasWK?'good':'bad');
+ txt('pkOs',`Overseas ${os}/4`);$('pkOs').className='pill '+(os<=4?'':'bad');
+ const box=$('pkList');box.innerHTML='';let last='';
+ t.sq.map(x=>({...P[x.i],pr:x.pr})).sort((a,b)=>RK.indexOf(a.r)-RK.indexOf(b.r)||a.n.localeCompare(b.n)).forEach(p=>{if(p.r!==last){const h=document.createElement('div');h.className='ph';h.textContent=ROLE[p.r]+'s';box.append(h);last=p.r}
+  const b=document.createElement('button');b.className='pk'+(sel.includes(p.i)?' on':'');const n=document.createElement('b');n.textContent=p.n;const s=document.createElement('small');s.textContent=(p.os?p.c:'IND')+' · '+fmt(p.pr);b.append(n,s);
+  b.onclick=()=>{const j=sel.indexOf(p.i);if(j>=0)sel.splice(j,1);else{if(sel.length>=tg){txt('pkStatus',`You have ${tg}. Drop someone first.`);return}if(p.os&&os>=4){txt('pkStatus','Max 4 overseas.');return}sel.push(p.i)}
+   txt('pkStatus','');keep();drawPick(t)};box.append(b)});
+ $('pkNext').disabled=!pickOK(t)}
+$('pkNext').onclick=()=>{const t=me();if(!pickOK(t))return;autoOrder();step='order';keep();drawOrder(t)};
+function autoOrder(){const w={BAT:0,WK:1,AR:2,BOWL:3};sel.sort((a,b)=>w[P[a].r]-w[P[b].r])}
+function drawOrder(t){if(dragging)return;show('vOrder');txt('odName',t.n);fixRoles();const multi=sel.filter(i=>P[i].r==='WK').length>1,ol=$('odList');ol.innerHTML='';
+ sel.forEach((i,j)=>{const p=P[i],l=document.createElement('li');l.dataset.i=i;
+  const g=document.createElement('span');g.className='grip';g.textContent='⋮⋮';g.setAttribute('aria-label','Drag '+p.n);
+  const no=document.createElement('span');no.className='no';no.textContent=j+1;if(j<2){const s=document.createElement('small');s.textContent='OPEN';no.append(s)}
+  const nm=document.createElement('span');nm.className='nm';nm.textContent=p.n+' ';const sm=document.createElement('small');sm.textContent=p.r+(p.os?' · OS':'');nm.append(sm);
+  const tg=document.createElement('span');tg.className='tags';
+  const mk=(lab,on,fn,dis)=>{const b=document.createElement('button');b.textContent=lab;b.className=on?'on':'';b.disabled=!!dis;b.onclick=()=>{fn();keep();drawOrder(t)};tg.append(b)};
+  mk('C',cap===i,()=>{cap=i;if(vc===i)vc=null});mk('VC',vc===i,()=>{vc=i;if(cap===i)cap=null},sel.length<2);if(p.r==='WK'&&multi)mk('WK',wk===i,()=>{wk=i});
+  l.append(g,no,nm,tg);ol.append(l)});
+ const w=roleWhy();txt('odHint',w||'Ready. 1 and 2 open the batting.');$('odHint').className='status '+(w?'':'good');$('odLock').disabled=!!w}
+sortable($('odList'),order=>{sel=order;keep();drawOrder(me())});
+$('odAuto').onclick=()=>{autoOrder();keep();drawOrder(me())};
+$('odBack').onclick=()=>{step='pick';drawPick(me())};
+$('odLock').onclick=()=>{if(roleWhy())return;txt('odHint','Locking…');send({t:'xi',ids:sel.slice(),cap,vc,wk,lock:true})};
+$('pkEdit').onclick=()=>{step='order';send({t:'xi',unlock:true})};
+$('hRes').onclick=()=>{const b=$('hRes');if(b.dataset.sure){send({t:'host',k:'results'})}else{b.dataset.sure=1;b.textContent='Tap again to show results';setTimeout(()=>{delete b.dataset.sure;b.textContent='Show results now'},2500)}};
+function sortable(list,onDrop){let d=null;
+ list.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g)return;const row=g.closest('li');e.preventDefault();const r=row.getBoundingClientRect();
+  d={row,dy:e.clientY-r.top,slot:document.createElement('li')};d.slot.className='slot';d.slot.style.height=r.height+'px';row.after(d.slot);
+  Object.assign(row.style,{width:r.width+'px',left:r.left+'px',top:r.top+'px'});row.classList.add('dragging');dragging=true;g.setPointerCapture(e.pointerId)});
+ list.addEventListener('pointermove',e=>{if(!d)return;e.preventDefault();d.row.style.top=(e.clientY-d.dy)+'px';
+  let before=null;for(const s of list.querySelectorAll('li[data-i]:not(.dragging)')){const r=s.getBoundingClientRect();if(e.clientY<r.top+r.height/2){before=s;break}}
+  before?list.insertBefore(d.slot,before):list.appendChild(d.slot);
+  if(e.clientY<60)scrollBy(0,-12);else if(e.clientY>innerHeight-60)scrollBy(0,12)});
+ const end=()=>{if(!d)return;d.slot.replaceWith(d.row);d.row.classList.remove('dragging');d.row.removeAttribute('style');d=null;dragging=false;
+  onDrop([...list.querySelectorAll('li[data-i]')].map(x=>+x.dataset.i))};
+ list.addEventListener('pointerup',end);list.addEventListener('pointercancel',end)}
+
+/* ---------- results ---------- */
+function renderDone(){show('vDone');$('over').classList.add('hide');const r=S.res;if(!r)return;const top=r.order[0];
+ txt('champ',T(top));txt('champSub',`Strongest Playing XI · ${r.score[top]}`);
+ const box=$('stand');box.innerHTML='';
+ r.order.forEach((k,n)=>{const t=S.teams[k],d=document.createElement('details');d.className='team';if(k===myT())d.open=true;
+  const s=document.createElement('summary'),a=document.createElement('b'),i=document.createElement('i'),rr=document.createElement('span');i.style.background=t.c;a.append(i,document.createTextNode(`${n+1}. ${t.n}`+(k===myT()?' (you)':'')));rr.textContent=String(r.score[k]);s.append(a,rr);d.append(s);
+  const ol=document.createElement('ol');ol.className='ll';t.xi.forEach((pi,j)=>{const p=P[pi],l=li(`${j+1}. ${p.n}`,p.r,String(p.rt));[['C',t.cap],['VC',t.vc],['WK',t.wk]].forEach(([lab,v])=>{if(v===pi){const b=document.createElement('span');b.className='tg';b.textContent=lab;l.firstChild.append(b)}});ol.append(l)});
+  if(!t.xi.length)ol.append(li('No XI','',''));if(t.auto){const n2=document.createElement('p');n2.className='mute small';n2.textContent='XI picked automatically';d.append(n2)}
+  d.append(ol);box.append(d)});
+ $('hAgain').classList.toggle('hide',!ME.admin)}
+$('hAgain').onclick=()=>send({t:'host',k:'again'});
+
+window.__ipl={get s(){return S},get me(){return ME}};
+connect();
+}
+</script>
+</body>
+</html>
