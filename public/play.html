@@ -194,7 +194,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
    <label>Purse<select id="cPurse"><option value="2500">₹25 Cr</option><option value="5000">₹50 Cr</option><option value="7500">₹75 Cr</option><option value="10000">₹100 Cr</option><option value="12000">₹120 Cr</option></select></label>
    <label>Squad size<select id="cMax"><option>5</option><option>8</option><option>11</option><option>15</option><option>18</option><option>25</option></select></label>
    <label>Overseas<select id="cOs"><option value="99">No limit</option><option>4</option><option>6</option><option>8</option></select></label>
-   <label>Timer<select id="cT"><option value="0">Off</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select></label>
+   <label>Timer<select id="cT"><option value="0">Off</option><option value="3">3 sec (Blitz)</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select></label>
    <label>RTM cards<select id="cRtm"><option value="0">Off</option><option value="1">1 per team</option><option value="2">2 per team</option></select></label>
    <label style="grid-column:1/-1">Order<select id="cOrd"><option value="shuffle">Shuffle</option><option value="star">Marquee first</option><option value="sets">By role</option></select></label>
   </div>
@@ -268,7 +268,8 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
  <img class="logo" src="/logo.jpg" alt="IPL Mega Auction" style="width:96px;height:96px;margin-top:8px">
  <div class="card champ"><div class="meta">Champion</div><h2 id="champ" style="font-size:28px;margin-top:4px"></h2><div id="champSub" style="font-size:14px;font-weight:600"></div><p id="champWhy" style="margin:8px 0 0;font-size:13.5px;line-height:1.4;color:#2b2006"></p></div>
  <button class="big" id="shareChamp" style="margin-top:12px">Share Champion Card (PNG)</button>
- <button class="ghost" id="bSim" style="width:100%;margin-top:10px;border-color:rgba(95,211,160,.45);color:var(--ok)">Simulate Final Match (#1 vs #2)</button>
+ <div class="row2" style="margin-top:10px"><button class="ghost" id="bSim" style="border-color:rgba(95,211,160,.45);color:var(--ok)">Simulate Final (#1 vs #2)</button><button class="ghost" id="copyRes">Copy Results</button></div>
+ <div class="card sect hide" id="awCard"><div class="meta">Auction Awards</div><div id="awBody" class="small" style="margin-top:6px;display:grid;gap:4px"></div></div>
  <div class="card sect hide" id="simCard"><div class="meta" style="color:var(--ok)">T20 Final Result</div><h3 id="simWin" style="margin:4px 0"></h3><div id="simScores" class="small" style="color:var(--gold);font-weight:600"></div><div id="simPotm" class="small" style="margin-top:4px"></div><p id="simSum" class="mute small" style="margin:6px 0 0"></p></div>
  <div class="card sect"><div class="meta" style="margin-bottom:4px">Standings</div><div id="stand"></div></div>
  <button class="big hide" id="hAgain">New auction with same teams</button>
@@ -287,7 +288,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
  <div class="hostbar" style="border:0;margin:0;padding:0">
   <div class="hb"><button id="hPause">Pause</button><button id="hUndo">Undo bid</button></div>
   <div class="hb"><button id="hUnsold">Unsold</button><button class="pri" id="hSold">Sold</button></div>
-  <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
+  <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="3">3 sec (Blitz)</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
  </div></div></div>
 <div class="over hide" id="rtmBox"><div class="box"><div class="meta" style="color:var(--gold)">Right to Match</div><h2 id="rtmT" style="margin:6px 0"></h2><p class="mute" id="rtmM"></p><div class="row2" style="margin-top:14px"><button class="big" id="rtmYes" style="margin-top:0">Use RTM</button><button class="ghost" id="rtmNo">Decline</button></div></div></div>
 <div class="flash hide" id="flash"><div><b id="flB"></b><p id="flP"></p></div></div>
@@ -434,7 +435,7 @@ function renderAuc(){show('vAuc');const c=S.cur,k=myT(),player=k>=0;
  const W=$('who');W.innerHTML='';
  S.teams.forEach((t,j)=>{if(t.gone)return;const s=document.createElement('span'),i=document.createElement('i'),b=document.createElement('b'),e=document.createElement('em');i.style.background=t.c;b.textContent=t.n+(j===k?' (you)':'');
   let st='in',lab='In';if(c.lead===j){st='lead';lab='Leading'}else if(c.ps.includes(j)){st='ps';lab='Passed'}else if(!room(t)||t.purse<c.next){st='out';lab='Out'}
-  s.className=st;e.textContent=lab;s.append(i,b,e);W.append(s)});
+  s.className=st;e.textContent=`${fmt(t.purse)} · ${t.sq.length}/${S.cfg.max} · ${lab}`;s.append(i,b,e);W.append(s)});
  // host
  $('hostOpen').classList.toggle('hide',!ME.admin);if(!ME.admin)$('hostSheet').classList.add('hide');
  if(ME.admin){$('hPause').textContent=S.pause.admin?'Resume':'Pause';$('hUndo').disabled=c.done||!c.h;$('hSold').disabled=c.done||c.lead==null;$('hUnsold').disabled=c.done;if(document.activeElement!==$('hT'))$('hT').value=String(S.cfg.t)}
@@ -593,9 +594,17 @@ function renderDone(){show('vDone');$('over').classList.add('hide');const r=S.re
  const sim=r.sim,canSim=r.order.length>=2&&!sim;
  $('bSim').classList.toggle('hide',!canSim);
  $('bSim').disabled=!!r.simPending;
- $('bSim').textContent=r.simPending?'Simulating T20 Final…':'Simulate Final Match (#1 vs #2)';
+ $('bSim').textContent=r.simPending?'Simulating T20 Final…':'Simulate Final (#1 vs #2)';
  $('simCard').classList.toggle('hide',!sim);
  if(sim){txt('simWin',`${sim.winner} ${sim.margin}`);txt('simScores',`${sim.score1}  vs  ${sim.score2}`);txt('simPotm',`Player of the Match: ${sim.potm}`);txt('simSum',sim.summary)}
+ const aw=r.awards,hasAw=aw&&(aw.big||aw.steal);
+ $('awCard').classList.toggle('hide',!hasAw);
+ if(hasAw){
+  const lines=[];
+  if(aw.big)lines.push(`<div><b>Biggest Signing:</b> ${P[aw.big.i].n} · ${T(aw.big.k)} · <span style="color:var(--gold)">${fmt(aw.big.pr)}</span></div>`);
+  if(aw.steal)lines.push(`<div><b>Best Value Steal:</b> ${P[aw.steal.i].n} · ${T(aw.steal.k)} · <span style="color:var(--ok)">${fmt(aw.steal.pr)}</span></div>`);
+  $('awBody').innerHTML=lines.join('');
+ }
  r.order.forEach((k,n)=>{const t=S.teams[k],d=document.createElement('details');d.className='team';if(k===myT()||n===0)d.open=true;
   const s=document.createElement('summary'),a=document.createElement('b'),i=document.createElement('i'),rr=document.createElement('span');i.style.background=t.c;a.append(i,document.createTextNode(`${n+1}. ${t.n}`+(k===myT()?' (you)':'')));rr.textContent=String(r.score[k]);s.append(a,rr);d.append(s);
   const an=(r.analysis||{})[k];
@@ -611,6 +620,18 @@ function renderDone(){show('vDone');$('over').classList.add('hide');const r=S.re
  $('hAgain').classList.toggle('hide',!ME.admin)}
 $('hAgain').onclick=()=>send({t:'host',k:'again'});
 $('bSim').onclick=()=>send({t:'sim'});
+$('copyRes').onclick=async()=>{
+ if(!S||!S.res)return;
+ const r=S.res,lines=[`🏆 IPL Mega Auction Champion: ${T(r.order[0])} (${r.score[r.order[0]]} pts)`];
+ if(r.reason)lines.push(r.reason);
+ lines.push('','Standings:');
+ r.order.forEach((k,i)=>lines.push(`${i+1}. ${T(k)} — ${r.score[k]}`));
+ if(r.awards?.big)lines.push('',`💸 Biggest Signing: ${P[r.awards.big.i].n} (${T(r.awards.big.k)} · ${fmt(r.awards.big.pr)})`);
+ if(r.awards?.steal)lines.push(`💎 Best Value Steal: ${P[r.awards.steal.i].n} (${T(r.awards.steal.k)} · ${fmt(r.awards.steal.pr)})`);
+ if(r.sim)lines.push('',`🏏 T20 Final: ${r.sim.winner} ${r.sim.margin} (${r.sim.score1} vs ${r.sim.score2}) · POTM: ${r.sim.potm}`);
+ lines.push('',`Play free: ${location.origin}`);
+ try{await navigator.clipboard.writeText(lines.join('\n'));$('copyRes').textContent='Copied!';setTimeout(()=>{$('copyRes').textContent='Copy Results'},2000)}catch(e){}
+};
 $('shareChamp').onclick=async()=>{
  if(!S||!S.res)return;
  const top=S.res.order[0],t=S.teams[top],sc=S.res.score[top];
