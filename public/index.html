@@ -18,12 +18,14 @@ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .live{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13.5px;font-weight:600;color:var(--mute);margin-bottom:18px}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);display:inline-block}
 .live b{color:var(--ink)}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 button{width:100%;min-height:58px;border:0;border-radius:16px;font-weight:800;font-size:18px;cursor:pointer}
 button:disabled{opacity:.5;cursor:default}
 .pri{background:var(--gold);color:#1b1404}
-.sec{background:#141e3e;color:var(--ink);border:1px solid var(--line);margin-top:10px}
+.sec{background:#141e3e;color:var(--ink);border:1px solid var(--line)}
 .sec small{display:block;font-size:12.5px;font-weight:500;color:var(--ok);margin-top:2px}
+.matchrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+select{min-height:58px;border-radius:16px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:15px;font-weight:700;cursor:pointer}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
 input{min-height:58px;border-radius:16px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-size:20px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;text-align:center;min-width:0}
 .row button{background:#141e3e;width:auto;padding:0 22px}
@@ -37,7 +39,10 @@ input{min-height:58px;border-radius:16px;border:1px solid var(--line);background
  <div class="live" id="live"><i aria-hidden="true"></i><span id="liveT">Checking live players…</span></div>
  <img src="/logo.jpg" alt="IPL Mega Auction">
  <button class="pri" id="bNew">Create a room</button>
- <button class="sec" id="bMatch">Play Online (Random Players)<small id="openT">Match into an open public room</small></button>
+ <div class="matchrow">
+  <button class="sec" id="bMatch">Play Online (Random)<small id="openT">Match into an open public room</small></button>
+  <select id="mTeams" aria-label="Team count"><option value="0">Any</option><option value="2">2T</option><option value="3">3T</option><option value="4">4T</option><option value="5">5T</option><option value="6">6T</option><option value="7">7T</option><option value="8">8T</option><option value="9">9T</option><option value="10">10T</option></select>
+ </div>
  <div class="or">or join a friend's room</div>
  <form class="row" id="fJoin"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button>Join</button></form>
  <div class="err" id="err" role="alert"></div>
@@ -68,7 +73,7 @@ $('bNew').onclick=async()=>{$('bNew').disabled=true;$('bNew').textContent='Creat
 
 $('bMatch').onclick=async()=>{$('bMatch').disabled=true;$('err').textContent='';
  const orig=$('bMatch').innerHTML;$('bMatch').textContent='Finding public room…';
- try{const r=await fetch('/api/match',{method:'POST'});if(!r.ok)throw 0;const j=await r.json();
+ try{const r=await fetch('/api/match',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({teams:+$('mTeams').value})});if(!r.ok)throw 0;const j=await r.json();
   if(j.key){try{localStorage.setItem('ipl-key-'+j.room,j.key)}catch(e){}}
   location.href='/r/'+j.room}
  catch(e){$('err').textContent='Could not find a public room. Try again.';$('bMatch').disabled=false;$('bMatch').innerHTML=orig}};

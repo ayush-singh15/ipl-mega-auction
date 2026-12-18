@@ -23,12 +23,13 @@ const page = async (env, url, name) => {
 
 const hubStub = (env) => env.HUB.get(env.HUB.idFromName("global"));
 
-async function createRoom(env, pub = false) {
+async function createRoom(env, pub = false, teams = 10) {
+  const t = [2, 3, 4, 5, 6, 7, 8, 9, 10].includes(+teams) ? +teams : 10;
   for (let i = 0; i < 8; i++) {
     const room = newCode();
     const key = crypto.randomUUID().replace(/-/g, "");
     const r = await env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(
-      `https://room/init?key=${key}&room=${room}&pub=${pub ? "1" : "0"}`
+      `https://room/init?key=${key}&room=${room}&pub=${pub ? "1" : "0"}&teams=${t}`
     );
     if (r.ok) return { room, key };
   }
@@ -55,16 +56,19 @@ export default {
     }
 
     if (path === "/api/match" && request.method === "POST") {
-      const res = await hubStub(env).fetch("https://hub/match", { method: "POST" });
+      let body = {};
+      try { body = await request.json(); } catch (e) {}
+      const reqTeams = [2, 3, 4, 5, 6, 7, 8, 9, 10].includes(+body.teams) ? +body.teams : 0;
+      const res = await hubStub(env).fetch(`https://hub/match?teams=${reqTeams}`, { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         if (data.room) return Response.json({ room: data.room, created: false });
       }
-      const created = await createRoom(env, true);
+      const created = await createRoom(env, true, reqTeams || 10);
       if (!created) return new Response("Could not create a public room, try again", { status: 503 });
       await hubStub(env).fetch("https://hub/event", {
         method: "POST",
-        body: JSON.stringify({ type: "created", room: created.room, pub: true }),
+        body: JSON.stringify({ type: "created", room: created.room, pub: true, targetTeams: reqTeams || 10 }),
       });
       return Response.json({ room: created.room, key: created.key, created: true });
     }
@@ -198,7 +202,10 @@ export class Room extends DurableObject {
         room: url.searchParams.get("room") || "",
         pub: url.searchParams.get("pub") === "1",
       };
+      const reqTeams = [2, 3, 4, 5, 6, 7, 8, 9, 10].includes(+url.searchParams.get("teams")) ? +url.searchParams.get("teams") : 10;
       this.g = newGame();
+      this.g.cfg.teams = reqTeams;
+      this.g.pub = this.meta.pub;
       const now = Date.now();
       this.lastTouch = now;
       this.lastSaved = JSON.stringify(this.g);
@@ -410,9 +417,11 @@ export class Hub extends DurableObject {
     }
 
     if (url.pathname === "/match" && request.method === "POST") {
+      const want = +(url.searchParams.get("teams") || 0);
       let best = null;
       for (const [code, info] of this.rooms) {
         if (info.pub && info.phase === "lobby" && info.count > 0 && (info.totalTeams ?? info.count) < (info.targetTeams ?? 10)) {
+          if (want && (info.targetTeams ?? 10) !== want) continue;
           if (!best || info.count > best.count) best = { room: code, count: info.count };
         }
       }
@@ -447,6 +456,8 @@ export class Hub extends DurableObject {
         this.dayBucket().games++;
         this.rooms.set(ev.room, {
           count: 0,
+          totalTeams: 0,
+          targetTeams: ev.targetTeams || 10,
           phase: "lobby",
           pub: !!ev.pub,
           updatedAt: Date.now(),

@@ -21,7 +21,7 @@ export function newGame() {
     q: [], pos: 0, round: 1, unsold: [], cur: null,
     pause: { admin: false, away: [] },
     flash: null, flashSeq: 0, lastBid: null, bidSeq: 0, lotSeq: 0,
-    nextAt: null, autoAt: null, botAt: null, say: "", res: null,
+    nextAt: null, autoAt: null, botAt: null, say: "", res: null, chat: [], chatSeq: 0,
   };
 }
 
@@ -168,6 +168,24 @@ export class Engine {
       const c = COLS.find((x) => !usedC.has(x)) || COLS[this.live().length % COLS.length];
       g.teams.push({ n, c, owner: "bot-" + rid(), bot: true, purse: g.cfg.purse, sq: [], xi: [], cap: null, vc: null, wk: null, lk: false, gone: false });
     }
+  }
+  clearBots(pid) {
+    const g = this.g;
+    if (!this.isAdmin(pid) || g.phase !== "lobby") return;
+    for (let i = g.teams.length - 1; i >= 0; i--) {
+      if (!g.teams[i].bot) continue;
+      g.teams.splice(i, 1);
+      for (const p of Object.values(g.players)) { if (p.team > i) p.team--; }
+    }
+  }
+  chat(pid, text) {
+    const g = this.g, txt = clean(text, 140);
+    if (!txt) return;
+    const k = this.teamOf(pid);
+    const t = k >= 0 ? g.teams[k] : null;
+    if (!g.chat) g.chat = [];
+    g.chat.push({ id: ++g.chatSeq || (g.chat.length + 1), n: t ? t.n : "Spectator", c: t ? t.c : "#8b93b0", text: txt });
+    if (g.chat.length > 30) g.chat.splice(0, g.chat.length - 30);
   }
 
   /* ---------- auction ---------- */
@@ -443,7 +461,7 @@ export class Engine {
   view() {
     const g = this.g, now = this.now, c = g.cur;
     const v = {
-      phase: g.phase, cfg: g.cfg, say: g.say, flash: g.flash, lastBid: g.lastBid, res: g.res,
+      phase: g.phase, cfg: g.cfg, say: g.say, flash: g.flash, lastBid: g.lastBid, res: g.res, chat: g.chat || [],
       admin: g.players[g.admin]?.uid || null,
       teams: g.teams.map((t) => ({ n: t.n, c: t.c, bot: !!t.bot, uid: g.players[t.owner]?.uid || null, on: !!t.bot || this.io.online(t.owner), purse: t.purse, sq: t.sq, xi: t.xi, cap: t.cap, vc: t.vc, wk: t.wk, lk: t.lk, gone: t.gone, auto: !!t.auto })),
       watchers: Object.keys(g.players).filter((pid) => this.teamOf(pid) < 0 && this.io.online(pid)).length,
@@ -461,6 +479,8 @@ export class Engine {
       case "name": return this.rename(pid, m.n);
       case "cfg": return this.setCfg(pid, m.cfg);
       case "bots": return this.fillBots(pid);
+      case "clearbots": return this.clearBots(pid);
+      case "chat": return this.chat(pid, m.text);
       case "start": return this.start(pid);
       case "bid": return this.bid(pid, m);
       case "pass": return this.pass(pid, m);
