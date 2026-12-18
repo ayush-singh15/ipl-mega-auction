@@ -99,6 +99,13 @@ export class Engine {
     g.cfg.os = pick(c.os, [4, 6, 8, 99], g.cfg.os);
     g.cfg.t = pick(c.t, [0, 5, 10, 15, 20, 30], g.cfg.t);
     g.cfg.teams = pick(c.teams, [2, 3, 4, 5, 6, 7, 8, 9, 10], g.cfg.teams || MAXT);
+    while (this.live().length > g.cfg.teams) {
+      let bi = -1;
+      for (let i = g.teams.length - 1; i >= 0; i--) if (!g.teams[i].gone && g.teams[i].bot) { bi = i; break; }
+      if (bi < 0) break;
+      g.teams.splice(bi, 1);
+      for (const p of Object.values(g.players)) { if (p.team > bi) p.team--; }
+    }
     if (["shuffle", "star", "sets"].includes(c.order)) g.cfg.order = c.order;
     if (c.pools) {
       const p = { A: !!c.pools.A, L: !!c.pools.L, R: !!c.pools.R };
