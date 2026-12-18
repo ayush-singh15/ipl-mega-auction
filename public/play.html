@@ -212,7 +212,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 </section>
 
 <section id="vAuc" class="hide">
- <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="aName"></span></span><button class="ed" id="bMute" aria-label="Toggle sound">🔊</button><span class="purse" id="aPurse"></span></div>
+ <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="aName"></span></span><button class="ed" id="bBgm" aria-label="Toggle music">🎵</button><button class="ed" id="bMute" aria-label="Toggle sound">🔊</button><span class="purse" id="aPurse"></span></div>
  <div class="card">
   <div class="meta" id="pMeta"></div>
   <h1 class="pname" id="pName"></h1>
@@ -306,22 +306,53 @@ const ROOM=(location.pathname.match(/\/r\/([A-Z]{4})/)||[])[1]||'';
 const txt=(id,v)=>{$(id).textContent=v};
 const VIEWS=['vConn','vJoin','vLobby','vAuc','vPick','vOrder','vWaitXI','vDone'];
 function show(id){VIEWS.forEach(x=>$(x).classList.toggle('hide',x!==id))}
-let pid='',key='',ws=null,S=null,ME=null,got=0,lastFlash=null,lastBidSeen=null,lastReact=null,lastTickSec=null,muted=false,statusAt=0,sending=false,wasLead=false,lastLot=null,lastBid=null,dragging=false,step='pick',sel=[],cap=null,vc=null,wk=null,sheetFn=null,retry=800,joined=false,seenChat=0;
-try{muted=localStorage.getItem('ipl-mute')==='1'}catch(e){}
+let pid='',key='',ws=null,S=null,ME=null,got=0,lastFlash=null,lastBidSeen=null,lastReact=null,lastTickSec=null,muted=false,bgmOn=true,bgmStep=0,bgmTimer=null,statusAt=0,sending=false,wasLead=false,lastLot=null,lastBid=null,dragging=false,step='pick',sel=[],cap=null,vc=null,wk=null,sheetFn=null,retry=800,joined=false,seenChat=0;
+try{muted=localStorage.getItem('ipl-mute')==='1';bgmOn=localStorage.getItem('ipl-bgm')!=='0'}catch(e){}
 let actx=null;
+function ensureAudio(){
+ if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();
+ if(actx.state==='suspended')actx.resume();
+ return actx;
+}
 function sfx(type){
  if(muted)return;
  try{
-  if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();
-  if(actx.state==='suspended')actx.resume();
-  const o=actx.createOscillator(),g=actx.createGain(),now=actx.currentTime;
-  o.connect(g);g.connect(actx.destination);
+  const cx=ensureAudio(),o=cx.createOscillator(),g=cx.createGain(),now=cx.currentTime;
+  o.connect(g);g.connect(cx.destination);
   if(type==='bid'){o.type='sine';o.frequency.setValueAtTime(520,now);o.frequency.exponentialRampToValueAtTime(780,now+.08);g.gain.setValueAtTime(.14,now);g.gain.exponentialRampToValueAtTime(.001,now+.12);o.start(now);o.stop(now+.12)}
   else if(type==='tick'){o.type='triangle';o.frequency.setValueAtTime(950,now);g.gain.setValueAtTime(.08,now);g.gain.exponentialRampToValueAtTime(.001,now+.06);o.start(now);o.stop(now+.06)}
   else if(type==='sold'){o.type='triangle';o.frequency.setValueAtTime(190,now);o.frequency.exponentialRampToValueAtTime(65,now+.18);g.gain.setValueAtTime(.32,now);g.gain.exponentialRampToValueAtTime(.001,now+.3);o.start(now);o.stop(now+.3)}
   else if(type==='unsold'){o.type='sawtooth';o.frequency.setValueAtTime(240,now);o.frequency.exponentialRampToValueAtTime(120,now+.2);g.gain.setValueAtTime(.12,now);g.gain.exponentialRampToValueAtTime(.001,now+.22);o.start(now);o.stop(now+.22)}
  }catch(e){}
 }
+function bgmBeat(){
+ if(!bgmOn||!S||S.phase!=='auction'||!running()||(S.cur&&S.cur.done))return;
+ try{
+  const cx=ensureAudio();if(cx.state!=='running')return;
+  const now=cx.currentTime,notes=[55,55,65.41,73.42,55,55,82.41,73.42];
+  const f=notes[bgmStep%notes.length];bgmStep++;
+  const o=cx.createOscillator(),g=cx.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(f,now);
+  const flt=cx.createBiquadFilter();flt.type='lowpass';flt.frequency.setValueAtTime(240,now);
+  o.connect(flt);flt.connect(g);g.connect(cx.destination);
+  g.gain.setValueAtTime(.06,now);g.gain.exponentialRampToValueAtTime(.001,now+.22);
+  o.start(now);o.stop(now+.23);
+  if(bgmStep%2===0){
+   const k=cx.createOscillator(),kg=cx.createGain();
+   k.type='sine';k.frequency.setValueAtTime(110,now);k.frequency.exponentialRampToValueAtTime(42,now+.09);
+   k.connect(kg);kg.connect(cx.destination);
+   kg.gain.setValueAtTime(.09,now);kg.gain.exponentialRampToValueAtTime(.001,now+.1);
+   k.start(now);k.stop(now+.11);
+  }
+ }catch(e){}
+}
+function syncBgm(){
+ if(!bgmOn||!S||S.phase!=='auction'){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}return}
+ if(!bgmTimer)bgmTimer=setInterval(bgmBeat,240);
+}
+document.addEventListener('pointerdown',()=>{if(bgmOn||!muted)try{ensureAudio()}catch(e){}},{passive:true});
+$('bBgm').textContent=bgmOn?'🎵':'🔕';
+$('bBgm').onclick=()=>{bgmOn=!bgmOn;$('bBgm').textContent=bgmOn?'🎵':'🔕';try{localStorage.setItem('ipl-bgm',bgmOn?'1':'0');if(bgmOn)ensureAudio()}catch(e){}syncBgm()};
 $('bMute').textContent=muted?'🔇':'🔊';
 $('bMute').onclick=()=>{muted=!muted;$('bMute').textContent=muted?'🔇':'🔊';try{localStorage.setItem('ipl-mute',muted?'1':'0')}catch(e){}};
 try{pid=localStorage.getItem('ipl-pid')||'';if(!pid){pid=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('ipl-pid',pid)}key=localStorage.getItem('ipl-key-'+ROOM)||''}catch(e){pid=String(Math.random()).slice(2)+'x'+Date.now()}
@@ -356,6 +387,7 @@ function render(){if(!S)return;
  const k=myT();document.documentElement.style.setProperty('--tc',k>=0?S.teams[k].c:'#e3c06e');
  if(k<0&&S.phase==='lobby')return renderJoin();
  if(S.phase!=='auction'){$('toast').classList.remove('show');$('over').classList.add('hide');$('hostSheet').classList.add('hide');$('rtmBox').classList.add('hide')}
+ syncBgm();
  if(S.phase==='lobby')return renderLobby();
  if(S.phase==='auction')return renderAuc();
  if(S.phase==='pick')return renderPick();
