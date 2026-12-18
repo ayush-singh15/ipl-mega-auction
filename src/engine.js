@@ -455,7 +455,11 @@ export class Engine {
         return;
       case "autodraft": {
         if (g.phase !== "auction") return;
-        const pool = g.q.slice(g.pos).concat(g.unsold);
+        const owned = new Set(g.teams.flatMap((t) => t.sq.map((x) => x.i)));
+        const basePool = g.q.slice(g.pos).concat(g.unsold);
+        const inBase = new Set(basePool);
+        const extra = P.map((p) => p.i).filter((i) => !owned.has(i) && !inBase.has(i));
+        const pool = basePool.concat(extra);
         const teams = this.live();
         if (!g.log) g.log = [];
         let ptr = 0;
