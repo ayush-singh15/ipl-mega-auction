@@ -161,7 +161,8 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
  <div class="card">
   <div class="meta">Room <span id="jRoom"></span></div>
   <h2 style="margin:6px 0 12px">Name your team</h2>
-  <input type="text" id="jName" maxlength="24" placeholder="e.g. Chhattarpur Chargers" autocomplete="off">
+  <input type="text" id="jName" maxlength="24" placeholder="e.g. Mumbai Indians" autocomplete="off">
+  <div class="pools" id="jQuick" style="justify-content:center;margin-top:12px"></div>
   <button class="big" id="jGo">Join auction</button>
   <div class="status" id="jStatus"></div>
  </div>
@@ -316,6 +317,8 @@ function render(){if(!S)return;
  if(S.phase==='pick')return renderPick();
  if(S.phase==='done')return renderDone()}
 
+const IPL_TEAMS=['Mumbai Indians','Chennai Super Kings','Royal Challengers','Kolkata Knight Riders','Sunrisers Hyderabad','Rajasthan Royals','Delhi Capitals','Punjab Kings','Gujarat Titans','Lucknow Super Giants'];
+{const q=$('jQuick');IPL_TEAMS.forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.style.cssText='min-height:34px;padding:0 12px;font-size:13px;border-radius:999px';b.onclick=()=>{$('jName').value=n;$('jName').focus()};q.append(b)})}
 function renderJoin(){show('vJoin');txt('jRoom',ROOM);const n=S.teams.filter(t=>!t.gone).length,maxT=S.cfg.teams||10;
  $('jGo').disabled=n>=maxT;if(n>=maxT)txt('jStatus',`This room is full (${maxT} teams).`)}
 $('jGo').onclick=()=>{const n=$('jName').value.trim();if(!n){$('jName').focus();txt('jStatus','Type a team name first.');return}txt('jStatus','Joining…');send({t:'join',n})};
