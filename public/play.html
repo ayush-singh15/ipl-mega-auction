@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#070c1f">
 <title>IPL Mega Auction</title>
+<meta property="og:title" content="Join my IPL Mega Auction!">
+<meta property="og:description" content="Tap to join the live auction room on your phone. 2–10 teams, AI bots & Legends mode!">
+<meta property="og:image" content="https://ipl-mega-auction.spec-ayush.workers.dev/logo.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icon-64.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -215,6 +220,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
   <form class="chatf" id="lbChatF"><input type="text" id="lbChatIn" maxlength="140" placeholder="Say hi or coordinate start…" autocomplete="off"><button>Send</button></form>
  </div>
  <div class="row2 hide" id="lbBotRow"><button class="ghost" id="lbBots">Fill with AI bots</button><button class="ghost" id="lbClearBots" style="color:var(--bad)">Remove all bots</button></div>
+ <button class="ghost" id="lbReady" style="width:100%;margin-top:12px">Mark Ready</button>
  <button class="big" id="lbStart">Start auction</button>
  <div class="status" id="lbStatus"></div>
 </section>
@@ -298,7 +304,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
   <div class="hb"><button id="hPause">Pause</button><button id="hUndo">Undo bid</button></div>
   <div class="hb"><button id="hUnsold">Unsold</button><button class="pri" id="hSold">Sold</button></div>
   <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="2">2 sec (Turbo)</option><option value="3">3 sec (Blitz)</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
-  <div class="hb"><select id="hFilter" aria-label="Filter remaining players"><option value="">Filter remaining players…</option><option value="50">Keep base ≤ ₹50 L</option><option value="100">Keep base ≤ ₹1 Cr</option><option value="150">Keep base ≤ ₹1.5 Cr</option></select></div>
+  <div class="hb"><select id="hFilter" aria-label="Filter remaining players"><option value="">Filter remaining players…</option><option value="50">Keep base ≤ ₹50 L</option><option value="100">Keep base ≤ ₹1 Cr</option><option value="150">Keep base ≤ ₹1.5 Cr</option></select><button id="hDraft">Auto-draft rest</button></div>
  </div></div></div>
 <div class="over hide" id="rtmBox"><div class="box"><div class="meta" style="color:var(--gold)">Right to Match</div><h2 id="rtmT" style="margin:6px 0"></h2><p class="mute" id="rtmM"></p><div class="row2" style="margin-top:14px"><button class="big" id="rtmYes" style="margin-top:0">Use RTM</button><button class="ghost" id="rtmNo">Decline</button></div></div></div>
 <div class="flash hide" id="flash"><div class="fcard"><div class="gavel">🔨</div><div class="stamp" id="flB"></div><div class="fteam" id="flT"></div><p id="flP"></p></div></div>
@@ -425,6 +431,7 @@ function renderLobby(){show('vLobby');const t=me(),adm=ME.admin;
  live.forEach(({t,k})=>{const li=document.createElement('li'),d=document.createElement('span'),n=document.createElement('span');d.className='dot';d.style.background=t.c;n.className='nm';n.textContent=t.n;
   if(k===myT()){const s=document.createElement('small');s.textContent='(you)';n.append(s)}
   if(t.bot){const b=document.createElement('span');b.className='badge';b.style.background='var(--card2)';b.style.color='var(--ok)';b.textContent='BOT';n.append(b)}
+  else if(t.rdy){const b=document.createElement('span');b.className='badge';b.style.background='rgba(95,211,160,.16)';b.style.color='var(--ok)';b.textContent='READY';n.append(b)}
   if(t.uid===S.admin){const b=document.createElement('span');b.className='badge';b.textContent='HOST';n.append(b)}
   li.append(d,n);if(!t.on){const o=document.createElement('span');o.className='off';o.textContent='offline';li.append(o)}
   if(adm&&k!==myT()){const x=document.createElement('button');x.textContent='Remove';x.className='ghost';x.onclick=()=>{if(t.bot||x.dataset.sure){send({t:'host',k:'kick',team:k})}else{x.dataset.sure=1;x.textContent='Sure?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Remove'},2500)}};li.append(x)}
@@ -437,12 +444,16 @@ function renderLobby(){show('vLobby');const t=me(),adm=ME.admin;
  $('lbBots').disabled=live.length>=maxT;
  $('lbBots').textContent=live.length>=maxT?'Room full':`Fill with AI bots (+${maxT-live.length})`;
  $('lbClearBots').disabled=botsN===0;
+ $('lbReady').textContent=t.rdy?'Ready ✓ (tap to undo)':'Mark Ready ✓';
+ $('lbReady').style.borderColor=t.rdy?'rgba(95,211,160,.5)':'var(--line)';
+ $('lbReady').style.color=t.rdy?'var(--ok)':'var(--mute)';
  $('lbStart').classList.toggle('hide',!adm);$('lbStart').disabled=live.length<2;
  renderChat();
  if(Date.now()-statusAt>3000)status('lbStatus',adm?(live.length<2?'Wait for online players or fill with AI bots to start.':''):'Waiting for the host to start.','',true)}
 ['cTeams','cPurse','cMax','cOs','cT','cRtm','cOrd','pA','pL','pR'].forEach(id=>$(id).addEventListener('change',()=>send({t:'cfg',cfg:{teams:+$('cTeams').value,purse:+$('cPurse').value,max:+$('cMax').value,os:+$('cOs').value,t:+$('cT').value,rtm:+$('cRtm').value,order:$('cOrd').value,pools:{A:$('pA').checked,L:$('pL').checked,R:$('pR').checked}}})));
 $('lbBots').onclick=()=>send({t:'bots'});
 $('lbClearBots').onclick=()=>send({t:'clearbots'});
+$('lbReady').onclick=()=>send({t:'ready'});
 $('lbStart').onclick=()=>send({t:'start'});
 const joinURL=()=>location.origin+'/r/'+ROOM;
 $('lbShare').onclick=async()=>{const url=joinURL();try{if(navigator.share){await navigator.share({title:'IPL Mega Auction',text:`Join my IPL auction. Room ${ROOM}`,url});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -539,6 +550,7 @@ $('hSold').onclick=()=>{send({t:'host',k:'sold'});$('hostSheet').classList.add('
 $('hUnsold').onclick=()=>{send({t:'host',k:'unsold'});$('hostSheet').classList.add('hide')};
 $('hT').onchange=()=>send({t:'host',k:'timer',t:+$('hT').value});
 $('hFilter').onchange=()=>{const v=+$('hFilter').value;if(!v)return;send({t:'host',k:'filter',maxBase:v});$('hFilter').value='';$('hostSheet').classList.add('hide')};
+$('hDraft').onclick=()=>{const b=$('hDraft');if(b.dataset.sure){send({t:'host',k:'autodraft'});$('hostSheet').classList.add('hide')}else{b.dataset.sure=1;b.textContent='Sure? Draft all';setTimeout(()=>{delete b.dataset.sure;b.textContent='Auto-draft rest'},2500)}};
 $('hEnd').onclick=()=>{const b=$('hEnd');if(b.dataset.sure){send({t:'host',k:'end'})}else{b.dataset.sure=1;b.textContent='End now?';setTimeout(()=>{delete b.dataset.sure;b.textContent='End auction'},2500)}};
 
 /* ---------- sheets ---------- */

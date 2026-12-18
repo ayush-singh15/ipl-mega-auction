@@ -82,7 +82,7 @@ export class Engine {
     const maxT = g.cfg.teams || MAXT;
     if (this.live().length >= maxT) return this.io.tell(pid, `Room is full (${maxT} teams).`);
     const used = new Set(this.live().map((k) => g.teams[k].c));
-    g.teams.push({ n, c: COLS.find((c) => !used.has(c)) || COLS[0], owner: pid, bot: false, purse: g.cfg.purse, sq: [], xi: [], cap: null, vc: null, wk: null, lk: false, gone: false });
+    g.teams.push({ n, c: COLS.find((c) => !used.has(c)) || COLS[0], owner: pid, bot: false, ready: false, purse: g.cfg.purse, sq: [], xi: [], cap: null, vc: null, wk: null, lk: false, gone: false });
     g.players[pid].team = g.teams.length - 1;
   }
   rename(pid, name) {
@@ -167,7 +167,7 @@ export class Engine {
       const usedN = new Set(this.live().map((k) => g.teams[k].n));
       const n = names.find((x) => !usedN.has(x)) || `Bot · Team ${this.live().length + 1}`;
       const c = COLS.find((x) => !usedC.has(x)) || COLS[this.live().length % COLS.length];
-      g.teams.push({ n, c, owner: "bot-" + rid(), bot: true, purse: g.cfg.purse, sq: [], xi: [], cap: null, vc: null, wk: null, lk: false, gone: false });
+      g.teams.push({ n, c, owner: "bot-" + rid(), bot: true, ready: true, purse: g.cfg.purse, sq: [], xi: [], cap: null, vc: null, wk: null, lk: false, gone: false });
     }
   }
   clearBots(pid) {
@@ -178,6 +178,11 @@ export class Engine {
       g.teams.splice(i, 1);
       for (const p of Object.values(g.players)) { if (p.team > i) p.team--; }
     }
+  }
+  toggleReady(pid) {
+    const g = this.g, k = this.teamOf(pid);
+    if (g.phase !== "lobby" || k < 0) return;
+    g.teams[k].ready = !g.teams[k].ready;
   }
   chat(pid, text) {
     const g = this.g, txt = clean(text, 140);
@@ -413,13 +418,38 @@ export class Engine {
       case "end":
         if (g.phase === "auction") this.finish();
         return;
+      case "autodraft": {
+        if (g.phase !== "auction") return;
+        const pool = g.q.slice(g.pos).concat(g.unsold);
+        const teams = this.live();
+        if (!g.log) g.log = [];
+        let ptr = 0;
+        for (const pi of pool) {
+          if (this.full()) break;
+          const p = P[pi];
+          for (let step = 0; step < teams.length; step++) {
+            const k = teams[(ptr + step) % teams.length];
+            const t = g.teams[k];
+            if (t.sq.length < g.cfg.max && !(p.os && this.osN(t) >= g.cfg.os) && t.purse >= p.b) {
+              t.purse -= p.b;
+              t.sq.push({ i: pi, pr: p.b });
+              g.log.unshift({ i: pi, sold: true, k, pr: p.b });
+              ptr = (ptr + step + 1) % teams.length;
+              break;
+            }
+          }
+        }
+        if (g.log.length > 120) g.log.length = 120;
+        this.finish();
+        return;
+      }
       case "results":
         if (g.phase === "pick") this.results();
         return;
       case "again":
         if (g.phase !== "done") return;
         g.teams = g.teams.filter((t) => !t.gone && (t.bot || g.players[t.owner]));
-        g.teams.forEach((t, k) => { Object.assign(t, { sq: [], xi: [], cap: null, vc: null, wk: null, lk: false, purse: g.cfg.purse }); if (!t.bot && g.players[t.owner]) g.players[t.owner].team = k; });
+        g.teams.forEach((t, k) => { Object.assign(t, { sq: [], xi: [], cap: null, vc: null, wk: null, lk: false, ready: !!t.bot, purse: g.cfg.purse }); if (!t.bot && g.players[t.owner]) g.players[t.owner].team = k; });
         Object.assign(g, { phase: "lobby", cur: null, res: null, flash: null, lastBid: null, botAt: null, say: "", pause: { admin: false, away: [] } });
         return;
       case "kick":
@@ -553,7 +583,7 @@ export class Engine {
     const v = {
       phase: g.phase, cfg: g.cfg, say: g.say, flash: g.flash, lastBid: g.lastBid, res: g.res, chat: g.chat || [], log: g.log || [], react: g.react || null,
       admin: g.players[g.admin]?.uid || null,
-      teams: g.teams.map((t) => ({ n: t.n, c: t.c, bot: !!t.bot, rtm: t.rtm ?? 0, uid: g.players[t.owner]?.uid || null, on: !!t.bot || this.io.online(t.owner), purse: t.purse, sq: t.sq, xi: t.xi, cap: t.cap, vc: t.vc, wk: t.wk, lk: t.lk, gone: t.gone, auto: !!t.auto })),
+      teams: g.teams.map((t) => ({ n: t.n, c: t.c, bot: !!t.bot, rdy: !!t.ready, rtm: t.rtm ?? 0, uid: g.players[t.owner]?.uid || null, on: !!t.bot || this.io.online(t.owner), purse: t.purse, sq: t.sq, xi: t.xi, cap: t.cap, vc: t.vc, wk: t.wk, lk: t.lk, gone: t.gone, auto: !!t.auto })),
       watchers: Object.keys(g.players).filter((pid) => this.teamOf(pid) < 0 && this.io.online(pid)).length,
       pause: { admin: g.pause.admin, away: g.pause.away.slice(), by: g.pause.by || null },
       lots: { pos: g.pos, total: g.q.length, round: g.round, unsold: g.unsold.length },
@@ -570,6 +600,7 @@ export class Engine {
       case "cfg": return this.setCfg(pid, m.cfg);
       case "bots": return this.fillBots(pid);
       case "clearbots": return this.clearBots(pid);
+      case "ready": return this.toggleReady(pid);
       case "chat": return this.chat(pid, m.text);
       case "react": return this.react(pid, m.em);
       case "pause": return this.togglePause(pid, !!m.on);
