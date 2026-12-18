@@ -183,6 +183,61 @@ async function analyzeWithGemini(env, g) {
   };
 }
 
+async function simulateFinalWithGemini(env, g) {
+  const k1 = g.res.order[0], k2 = g.res.order[1];
+  const t1 = g.teams[k1], t2 = g.teams[k2];
+  if (!t1 || !t2) return null;
+  const fmtXI = (t) => (t.xi || []).map((pi, i) => `${i + 1}. ${P[pi].n} (${P[pi].r}${t.cap === pi ? ", C" : ""}${t.wk === pi ? ", WK" : ""})`).join(", ");
+  if (env.GEMINI_API_KEY) {
+    try {
+      const prompt = [
+        "Simulate an exciting 20-over IPL Final between these two Playing XIs based on current player form and matchups.",
+        `Team A: ${t1.n} -> ${fmtXI(t1)}`,
+        `Team B: ${t2.n} -> ${fmtXI(t2)}`,
+        'Respond ONLY with JSON: {"winner":"...","margin":"e.g. won by 14 runs or 4 wickets","score1":"e.g. 198/5 (20)","score2":"e.g. 184/8 (20)","potm":"Player Name (brief stats)","summary":"2-sentence match turning point."}',
+      ].join("\n");
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          signal: AbortSignal.timeout(12000),
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json", temperature: 0.7 },
+          }),
+        }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (txt) {
+          const p = JSON.parse(txt);
+          if (p && p.winner && p.summary) {
+            return {
+              winner: String(p.winner).slice(0, 60),
+              margin: String(p.margin || "").slice(0, 80),
+              score1: String(p.score1 || "").slice(0, 40),
+              score2: String(p.score2 || "").slice(0, 40),
+              potm: String(p.potm || "").slice(0, 80),
+              summary: String(p.summary).slice(0, 320),
+            };
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  const star = t1.xi?.[0] != null ? P[t1.xi[0]].n : t1.n;
+  return {
+    winner: t1.n,
+    margin: "won by 12 runs",
+    score1: `${t1.n} 192/5 (20)`,
+    score2: `${t2.n} 180/7 (20)`,
+    potm: `${star} (64 off 36)`,
+    summary: `${t1.n} defended 192 in a tense final over, sealing the title with disciplined death bowling.`,
+  };
+}
+
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -199,6 +254,7 @@ export class Room extends DurableObject {
     this.lastHubCount = -1;
     this.lastHubPhase = null;
     this.aiRunning = false;
+    this.simRunning = false;
   }
 
   engine() {
@@ -353,6 +409,21 @@ export class Room extends DurableObject {
     if (this.g.phase === "done" && this.g.res?.aiPending && !this.aiRunning) {
       this.aiRunning = true;
       this.ctx.waitUntil(this.runGeminiAnalysis());
+    }
+    if (this.g.phase === "done" && this.g.res?.simPending && !this.simRunning) {
+      this.simRunning = true;
+      this.ctx.waitUntil(this.runGeminiSim());
+    }
+  }
+
+  async runGeminiSim() {
+    try {
+      const sim = await simulateFinalWithGemini(this.env, this.g).catch(() => null);
+      if (!this.g || this.g.phase !== "done" || !this.g.res) return;
+      this.g.res = { ...this.g.res, sim, simPending: false };
+      await this.commit(this.engine(), true, true);
+    } finally {
+      this.simRunning = false;
     }
   }
 

@@ -469,8 +469,14 @@ export class Engine {
     const score = g.teams.map((t) => Math.round((t.xi.reduce((s, i) => s + P[i].rt, 0) / 11) * 10) / 10);
     const spent = (k) => g.cfg.purse - g.teams[k].purse;
     const order = this.live().sort((a, b) => score[b] - score[a] || spent(b) - spent(a));
-    g.res = { order, score, aiPending: true, ai: false, reason: "", analysis: {} };
+    g.res = { order, score, aiPending: true, ai: false, reason: "", analysis: {}, simPending: false, sim: null };
     g.phase = "done";
+  }
+  requestSim(pid) {
+    const g = this.g;
+    if (g.phase !== "done" || !g.res || g.res.sim || g.res.simPending || g.res.order.length < 2) return;
+    if (!this.isAdmin(pid) && this.teamOf(pid) < 0) return;
+    g.res.simPending = true;
   }
 
   /* ---------- clock: called after every event and on alarms ---------- */
@@ -538,6 +544,7 @@ export class Engine {
       case "chat": return this.chat(pid, m.text);
       case "react": return this.react(pid, m.em);
       case "rtm": return this.rtmReply(pid, !!m.use);
+      case "sim": return this.requestSim(pid);
       case "start": return this.start(pid);
       case "bid": return this.bid(pid, m);
       case "pass": return this.pass(pid, m);

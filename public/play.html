@@ -268,6 +268,8 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
  <img class="logo" src="/logo.jpg" alt="IPL Mega Auction" style="width:96px;height:96px;margin-top:8px">
  <div class="card champ"><div class="meta">Champion</div><h2 id="champ" style="font-size:28px;margin-top:4px"></h2><div id="champSub" style="font-size:14px;font-weight:600"></div><p id="champWhy" style="margin:8px 0 0;font-size:13.5px;line-height:1.4;color:#2b2006"></p></div>
  <button class="big" id="shareChamp" style="margin-top:12px">Share Champion Card (PNG)</button>
+ <button class="ghost" id="bSim" style="width:100%;margin-top:10px;border-color:rgba(95,211,160,.45);color:var(--ok)">Simulate Final Match (#1 vs #2)</button>
+ <div class="card sect hide" id="simCard"><div class="meta" style="color:var(--ok)">T20 Final Result</div><h3 id="simWin" style="margin:4px 0"></h3><div id="simScores" class="small" style="color:var(--gold);font-weight:600"></div><div id="simPotm" class="small" style="margin-top:4px"></div><p id="simSum" class="mute small" style="margin:6px 0 0"></p></div>
  <div class="card sect"><div class="meta" style="margin-bottom:4px">Standings</div><div id="stand"></div></div>
  <button class="big hide" id="hAgain">New auction with same teams</button>
  <a class="mute small" href="/" style="display:block;text-align:center;margin-top:16px">Start a different room</a>
@@ -328,6 +330,7 @@ const me=()=>S.teams[myT()];
 
 /* ---------- connection ---------- */
 function connect(){if(!ROOM){txt('connMsg','Room not found.');$('homeLink').classList.remove('hide');return}
+ try{localStorage.setItem('ipl-last-room',ROOM)}catch(e){}
  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+ROOM+'?pid='+pid+(key?'&key='+key:''));
  ws.onopen=()=>{retry=800;$('net').classList.add('hide')};
  ws.onmessage=e=>{if(e.data==='pong')return;let m;try{m=JSON.parse(e.data)}catch(x){return}
@@ -412,7 +415,8 @@ function renderAuc(){show('vAuc');const c=S.cur,k=myT(),player=k>=0;
  if(!c)return;
  const p=P[c.i],t=player?S.teams[k]:null;
  txt('aName',player?t.n:'Watching · Room '+ROOM);txt('aPurse',player?fmt(t.purse):'');
- txt('pMeta',[ROLE[p.r],p.os?p.c:'India',p.S==='L'?'Legend':p.S==='R'?'Retained · '+p.T:'Auction list'].join(' · '));
+ const tier=p.rt>=90?'Elite '+p.rt:p.rt>=84?'Star '+p.rt:p.rt>=76?'Solid '+p.rt:'Value '+p.rt;
+ txt('pMeta',[ROLE[p.r],p.os?p.c:'India',p.S==='L'?'Legend':p.S==='R'?'Retained · '+p.T:'Auction list',tier].join(' · '));
  txt('pName',p.n);txt('pBase',`Base ${fmt(p.b)} · Lot ${Math.min(S.lots.pos+1,S.lots.total)}/${S.lots.total}${S.lots.round===2?' · Accelerated':''}`);
  txt('bLbl',c.lead==null?'Opening bid':'Current bid');txt('bAmt',fmt(c.bid));
  if(lastBid!==null&&lastLot===c.lot&&lastBid!==c.bid){const a=$('bAmt');a.classList.remove('pulse');void a.offsetWidth;a.classList.add('pulse')}
@@ -489,7 +493,10 @@ function openSheet(title,fn){txt('shTitle',title);sheetFn=fn;fn();$('sheet').cla
 $('shClose').onclick=()=>{$('sheet').classList.add('hide');sheetFn=null};$('sheet').onclick=e=>{if(e.target===$('sheet'))$('shClose').onclick()};
 const sqList=t=>{const ol=document.createElement('ol');ol.className='ll';t.sq.slice().reverse().forEach(x=>{const p=P[x.i];ol.append(li(p.n,p.r+(p.os?' · OS':''),fmt(x.pr)))});if(!t.sq.length)ol.append(li('No buys yet','',''));return ol};
 $('openSquad').onclick=()=>openSheet('My squad',()=>{const t=me();if(!t)return;const w=document.createElement('div'),ol=document.createElement('ol');ol.className='ll';
- ol.append(li(`${t.sq.length}/${S.cfg.max} players · ${osN(t)} overseas`,'',fmt(t.purse)+' left'));w.append(ol,sqList(t));$('shBody').replaceChildren(w)});
+ const cnt={BAT:0,WK:0,AR:0,BOWL:0};t.sq.forEach(x=>{cnt[P[x.i].r]=(cnt[P[x.i].r]||0)+1});
+ ol.append(li(`${t.sq.length}/${S.cfg.max} players · ${osN(t)} overseas`,'',fmt(t.purse)+' left'));
+ ol.append(li(`BAT ${cnt.BAT} · WK ${cnt.WK} · AR ${cnt.AR} · BOWL ${cnt.BOWL}`,'','Balance'));
+ w.append(ol,sqList(t));$('shBody').replaceChildren(w)});
 const openT=new Set();
 $('openTeams').onclick=()=>openSheet('All teams',()=>{const box=document.createElement('div');
  S.teams.forEach((t,k)=>{if(t.gone)return;const d=document.createElement('details');d.className='team';d.open=openT.has(k);d.ontoggle=()=>{d.open?openT.add(k):openT.delete(k)};
@@ -583,6 +590,12 @@ function renderDone(){show('vDone');$('over').classList.add('hide');const r=S.re
  txt('champ',T(top));txt('champSub',`Strongest Playing XI · ${r.score[top]}`+(r.ai?' · AI Form Rated':''));
  txt('champWhy',r.aiPending?'Analyzing recent IPL, international & domestic form…':(r.reason||''));
  const box=$('stand');box.innerHTML='';
+ const sim=r.sim,canSim=r.order.length>=2&&!sim;
+ $('bSim').classList.toggle('hide',!canSim);
+ $('bSim').disabled=!!r.simPending;
+ $('bSim').textContent=r.simPending?'Simulating T20 Final…':'Simulate Final Match (#1 vs #2)';
+ $('simCard').classList.toggle('hide',!sim);
+ if(sim){txt('simWin',`${sim.winner} ${sim.margin}`);txt('simScores',`${sim.score1}  vs  ${sim.score2}`);txt('simPotm',`Player of the Match: ${sim.potm}`);txt('simSum',sim.summary)}
  r.order.forEach((k,n)=>{const t=S.teams[k],d=document.createElement('details');d.className='team';if(k===myT()||n===0)d.open=true;
   const s=document.createElement('summary'),a=document.createElement('b'),i=document.createElement('i'),rr=document.createElement('span');i.style.background=t.c;a.append(i,document.createTextNode(`${n+1}. ${t.n}`+(k===myT()?' (you)':'')));rr.textContent=String(r.score[k]);s.append(a,rr);d.append(s);
   const an=(r.analysis||{})[k];
@@ -597,6 +610,7 @@ function renderDone(){show('vDone');$('over').classList.add('hide');const r=S.re
   d.append(ol);box.append(d)});
  $('hAgain').classList.toggle('hide',!ME.admin)}
 $('hAgain').onclick=()=>send({t:'host',k:'again'});
+$('bSim').onclick=()=>send({t:'sim'});
 $('shareChamp').onclick=async()=>{
  if(!S||!S.res)return;
  const top=S.res.order[0],t=S.teams[top],sc=S.res.score[top];

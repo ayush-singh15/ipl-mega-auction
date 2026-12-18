@@ -45,6 +45,7 @@ input{min-height:58px;border-radius:16px;border:1px solid var(--line);background
  </div>
  <div class="or">or join a friend's room</div>
  <form class="row" id="fJoin"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button>Join</button></form>
+ <button class="sec" id="bRejoin" style="display:none;margin-top:10px;border-color:rgba(227,192,110,.35);color:var(--gold)"></button>
  <div class="err" id="err" role="alert"></div>
 </main>
 <script>
@@ -79,6 +80,7 @@ $('bMatch').onclick=async()=>{$('bMatch').disabled=true;$('err').textContent='';
  catch(e){$('err').textContent='Could not find a public room. Try again.';$('bMatch').disabled=false;$('bMatch').innerHTML=orig}};
 
 $('fJoin').onsubmit=e=>{e.preventDefault();const c=$('code').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){$('err').textContent='Room codes are 4 letters.';return}location.href='/r/'+c};
+try{const last=localStorage.getItem('ipl-last-room')||'';if(/^[A-Z]{4}$/.test(last)){const b=$('bRejoin');b.textContent=`Rejoin Last Room (${last}) →`;b.style.display='block';b.onclick=()=>location.href='/r/'+last}}catch(e){}
 }
 </script>
 </body>
