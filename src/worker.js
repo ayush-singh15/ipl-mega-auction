@@ -154,11 +154,21 @@ export class Room extends DurableObject {
   syncHub(extra = {}) {
     if (!this.meta?.room || !this.g) return;
     const count = this.playerCount();
+    const totalTeams = this.g.teams.filter((t) => !t.gone).length;
+    const targetTeams = this.g.cfg?.teams || 10;
     const phase = this.g.phase;
     const started = phase !== "lobby" && this.lastHubPhase === "lobby" ? 1 : 0;
-    const changed = count !== this.lastHubCount || phase !== this.lastHubPhase || extra.addPlayMs > 0 || started > 0;
+    const changed =
+      count !== this.lastHubCount ||
+      totalTeams !== this.lastHubTeams ||
+      targetTeams !== this.lastHubTarget ||
+      phase !== this.lastHubPhase ||
+      extra.addPlayMs > 0 ||
+      started > 0;
     if (!changed) return;
     this.lastHubCount = count;
+    this.lastHubTeams = totalTeams;
+    this.lastHubTarget = targetTeams;
     this.lastHubPhase = phase;
     this.ctx.waitUntil(
       hubStub(this.env)
@@ -168,6 +178,8 @@ export class Room extends DurableObject {
             room: this.meta.room,
             pub: !!this.meta.pub,
             count,
+            totalTeams,
+            targetTeams,
             phase,
             started,
             addPlayMs: extra.addPlayMs || 0,
@@ -388,7 +400,7 @@ export class Hub extends DurableObject {
         if (info.count > 0) {
           livePlayers += info.count;
           activeRooms++;
-          if (info.pub && info.phase === "lobby" && info.count < 10) publicOpen++;
+          if (info.pub && info.phase === "lobby" && (info.totalTeams ?? info.count) < (info.targetTeams ?? 10)) publicOpen++;
         }
       }
       return Response.json(
@@ -400,7 +412,7 @@ export class Hub extends DurableObject {
     if (url.pathname === "/match" && request.method === "POST") {
       let best = null;
       for (const [code, info] of this.rooms) {
-        if (info.pub && info.phase === "lobby" && info.count > 0 && info.count < 10) {
+        if (info.pub && info.phase === "lobby" && info.count > 0 && (info.totalTeams ?? info.count) < (info.targetTeams ?? 10)) {
           if (!best || info.count > best.count) best = { room: code, count: info.count };
         }
       }
@@ -455,6 +467,8 @@ export class Hub extends DurableObject {
         } else {
           this.rooms.set(s.room, {
             count: s.count || 0,
+            totalTeams: s.totalTeams ?? s.count ?? 0,
+            targetTeams: s.targetTeams ?? 10,
             phase: s.phase || "lobby",
             pub: !!s.pub,
             updatedAt: Date.now(),

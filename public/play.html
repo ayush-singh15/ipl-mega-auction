@@ -179,15 +179,17 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
  <div class="card sect" id="lbSet">
   <div class="meta" style="margin-bottom:10px">Rules</div>
   <div class="opts">
+   <label>Teams<select id="cTeams"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
    <label>Purse<select id="cPurse"><option value="2500">₹25 Cr</option><option value="5000">₹50 Cr</option><option value="7500">₹75 Cr</option><option value="10000">₹100 Cr</option><option value="12000">₹120 Cr</option></select></label>
    <label>Squad size<select id="cMax"><option>5</option><option>8</option><option>11</option><option>15</option><option>18</option><option>25</option></select></label>
    <label>Overseas<select id="cOs"><option value="99">No limit</option><option>4</option><option>6</option><option>8</option></select></label>
    <label>Timer<select id="cT"><option value="0">Off</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select></label>
-   <label style="grid-column:1/-1">Order<select id="cOrd"><option value="shuffle">Shuffle</option><option value="star">Marquee first</option><option value="sets">By role</option></select></label>
+   <label>Order<select id="cOrd"><option value="shuffle">Shuffle</option><option value="star">Marquee first</option><option value="sets">By role</option></select></label>
   </div>
   <div class="pools"><label><input type="checkbox" id="pR">Retained</label><label><input type="checkbox" id="pA">Auction list</label><label><input type="checkbox" id="pL">Legends</label></div>
  </div>
  <div class="card sect hide" id="lbSum"><div class="meta" style="margin-bottom:4px">Rules</div><div id="lbSumT" class="small"></div></div>
+ <button class="ghost hide" id="lbBots" style="width:100%;margin-top:12px">Fill remaining slots with AI bots</button>
  <button class="big" id="lbStart">Start auction</button>
  <div class="status" id="lbStatus"></div>
 </section>
@@ -314,28 +316,33 @@ function render(){if(!S)return;
  if(S.phase==='pick')return renderPick();
  if(S.phase==='done')return renderDone()}
 
-function renderJoin(){show('vJoin');txt('jRoom',ROOM);const n=S.teams.filter(t=>!t.gone).length;
- $('jGo').disabled=n>=10;if(n>=10)txt('jStatus','This room is full (10 teams).')}
+function renderJoin(){show('vJoin');txt('jRoom',ROOM);const n=S.teams.filter(t=>!t.gone).length,maxT=S.cfg.teams||10;
+ $('jGo').disabled=n>=maxT;if(n>=maxT)txt('jStatus',`This room is full (${maxT} teams).`)}
 $('jGo').onclick=()=>{const n=$('jName').value.trim();if(!n){$('jName').focus();txt('jStatus','Type a team name first.');return}txt('jStatus','Joining…');send({t:'join',n})};
 $('jName').addEventListener('keydown',e=>{if(e.key==='Enter')$('jGo').click()});
 
 function renderLobby(){show('vLobby');const t=me(),adm=ME.admin;
  txt('lbName',t.n);txt('lbCode',ROOM);txt('lbTv',location.host+'/tv/'+ROOM);
  const live=S.teams.map((t,k)=>({t,k})).filter(x=>!x.t.gone);
- txt('lbCount',`${live.length}/10 teams`+(S.watchers?` · ${S.watchers} watching`:''));
+ const maxT=S.cfg.teams||10;
+ txt('lbCount',`${live.length}/${maxT} teams`+(S.watchers?` · ${S.watchers} watching`:''));
  const ul=$('lbTeams');ul.innerHTML='';
  live.forEach(({t,k})=>{const li=document.createElement('li'),d=document.createElement('span'),n=document.createElement('span');d.className='dot';d.style.background=t.c;n.className='nm';n.textContent=t.n;
   if(k===myT()){const s=document.createElement('small');s.textContent='(you)';n.append(s)}
+  if(t.bot){const b=document.createElement('span');b.className='badge';b.style.background='var(--card2)';b.style.color='var(--ok)';b.textContent='BOT';n.append(b)}
   if(t.uid===S.admin){const b=document.createElement('span');b.className='badge';b.textContent='HOST';n.append(b)}
   li.append(d,n);if(!t.on){const o=document.createElement('span');o.className='off';o.textContent='offline';li.append(o)}
   if(adm&&k!==myT()){const x=document.createElement('button');x.textContent='Remove';x.className='ghost';x.onclick=()=>{if(x.dataset.sure){send({t:'host',k:'kick',team:k})}else{x.dataset.sure=1;x.textContent='Sure?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Remove'},2500)}};li.append(x)}
   ul.append(li)});
  const c=S.cfg;$('lbSet').classList.toggle('hide',!adm);$('lbSum').classList.toggle('hide',adm);
- if(adm){const set=(id,v)=>{if(document.activeElement!==$(id))$(id).value=String(v)};set('cPurse',c.purse);set('cMax',c.max);set('cOs',c.os);set('cT',c.t);set('cOrd',c.order);$('pA').checked=c.pools.A;$('pL').checked=c.pools.L;$('pR').checked=c.pools.R}
- else txt('lbSumT',`${fmt(c.purse)} purse · ${c.max} players · ${c.os>=99?'no overseas limit':c.os+' overseas'} · ${c.t?c.t+' sec timer':'no timer'}`);
+ if(adm){const set=(id,v)=>{if(document.activeElement!==$(id))$(id).value=String(v)};set('cTeams',maxT);set('cPurse',c.purse);set('cMax',c.max);set('cOs',c.os);set('cT',c.t);set('cOrd',c.order);$('pA').checked=c.pools.A;$('pL').checked=c.pools.L;$('pR').checked=c.pools.R}
+ else txt('lbSumT',`${maxT} teams · ${fmt(c.purse)} purse · ${c.max} players · ${c.os>=99?'no overseas limit':c.os+' overseas'} · ${c.t?c.t+' sec timer':'no timer'}`);
+ $('lbBots').classList.toggle('hide',!adm||live.length>=maxT);
+ $('lbBots').textContent=`Fill remaining with AI bots (+${Math.max(0,maxT-live.length)})`;
  $('lbStart').classList.toggle('hide',!adm);$('lbStart').disabled=live.length<2;
- if(Date.now()-statusAt>3000)status('lbStatus',adm?(live.length<2?'Invite at least one friend to start.':''):'Waiting for the host to start.','',true)}
-['cPurse','cMax','cOs','cT','cOrd','pA','pL','pR'].forEach(id=>$(id).addEventListener('change',()=>send({t:'cfg',cfg:{purse:+$('cPurse').value,max:+$('cMax').value,os:+$('cOs').value,t:+$('cT').value,order:$('cOrd').value,pools:{A:$('pA').checked,L:$('pL').checked,R:$('pR').checked}}})));
+ if(Date.now()-statusAt>3000)status('lbStatus',adm?(live.length<2?'Invite a friend or fill with AI bots to start.':''):'Waiting for the host to start.','',true)}
+['cTeams','cPurse','cMax','cOs','cT','cOrd','pA','pL','pR'].forEach(id=>$(id).addEventListener('change',()=>send({t:'cfg',cfg:{teams:+$('cTeams').value,purse:+$('cPurse').value,max:+$('cMax').value,os:+$('cOs').value,t:+$('cT').value,order:$('cOrd').value,pools:{A:$('pA').checked,L:$('pL').checked,R:$('pR').checked}}})));
+$('lbBots').onclick=()=>send({t:'bots'});
 $('lbStart').onclick=()=>send({t:'start'});
 const joinURL=()=>location.origin+'/r/'+ROOM;
 $('lbShare').onclick=async()=>{const url=joinURL();try{if(navigator.share){await navigator.share({title:'IPL Mega Auction',text:`Join my IPL auction. Room ${ROOM}`,url});return}}catch(e){if(e&&e.name==='AbortError')return}
