@@ -246,7 +246,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
  </div>
  <p class="mute small hide" id="watching" style="text-align:center;margin-top:14px">You're watching this auction.</p>
  <div class="reacts" id="reactBar"><button data-e="🔥">🔥</button><button data-e="💸">💸</button><button data-e="💀">💀</button><button data-e="🔨">🔨</button></div>
- <div class="links" style="grid-template-columns:repeat(4,1fr)"><button id="openSquad">My squad</button><button id="openTeams">Teams</button><button id="openLog">Log</button><button id="openChat">Chat</button></div>
+ <div class="links" style="grid-template-columns:repeat(5,1fr)"><button id="openSquad">Squad</button><button id="openTeams">Teams</button><button id="openPool">Pool</button><button id="openLog">Log</button><button id="openChat">Chat</button></div>
  <button class="hostbtn hide" id="hostOpen">Host controls</button>
 </section>
 
@@ -322,8 +322,9 @@ const ROOM=(location.pathname.match(/\/r\/([A-Z]{4})/)||[])[1]||'';
 const txt=(id,v)=>{$(id).textContent=v};
 const VIEWS=['vConn','vJoin','vLobby','vAuc','vPick','vOrder','vWaitXI','vDone'];
 function show(id){VIEWS.forEach(x=>$(x).classList.toggle('hide',x!==id))}
-let pid='',key='',ws=null,S=null,ME=null,got=0,lastFlash=null,lastBidSeen=null,lastReact=null,lastTickSec=null,muted=false,bgmOn=true,bgmStep=0,bgmTimer=null,statusAt=0,sending=false,wasLead=false,lastLot=null,lastBid=null,dragging=false,step='pick',sel=[],cap=null,vc=null,wk=null,sheetFn=null,retry=800,joined=false,seenChat=0;
-try{muted=localStorage.getItem('ipl-mute')==='1';bgmOn=localStorage.getItem('ipl-bgm')!=='0'}catch(e){}
+let pid='',key='',ws=null,S=null,ME=null,got=0,lastFlash=null,lastBidSeen=null,lastReact=null,lastTickSec=null,muted=false,bgmOn=true,bgmStep=0,bgmTimer=null,statusAt=0,sending=false,wasLead=false,lastLot=null,lastBid=null,dragging=false,step='pick',sel=[],cap=null,vc=null,wk=null,sheetFn=null,retry=800,joined=false,seenChat=0,wish=new Set();
+try{muted=localStorage.getItem('ipl-mute')==='1';bgmOn=localStorage.getItem('ipl-bgm')!=='0';wish=new Set(JSON.parse(localStorage.getItem('ipl-wish-'+ROOM)||'[]'))}catch(e){}
+function saveWish(){try{localStorage.setItem('ipl-wish-'+ROOM,JSON.stringify([...wish]))}catch(e){}}
 let actx=null;
 function ensureAudio(){
  if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();
@@ -468,13 +469,15 @@ const osN=t=>t.sq.filter(x=>P[x.i].os).length;
 const running=()=>!S.pause.admin&&!S.pause.away.length;
 function base(){const c=S.cur;return c.lead==null?P[c.i].b:c.bid}
 function why(a){const c=S.cur,k=myT(),t=S.teams[k];if(c.done)return'Gavel is down…';if(!running())return'Paused';if(c.lead===k)return"You're leading";if(c.ps.includes(k))return'You passed on this player';
- if(t.sq.length>=S.cfg.max)return'Squad full';if(P[c.i].os&&osN(t)>=S.cfg.os)return'Overseas slots full';if(t.purse<a)return'Not enough purse';return''}
+ if(t.sq.length>=S.cfg.max)return'Squad full';if(P[c.i].os&&osN(t)>=S.cfg.os)return'Overseas slots full';
+ const res=Math.max(0,(S.cfg.max-t.sq.length-1)*20);
+ if(t.purse<a)return'Not enough purse';if(t.purse-a<res)return`Save ${fmt(res)} for squad`;return''}
 function renderAuc(){show('vAuc');const c=S.cur,k=myT(),player=k>=0;
  if(!c)return;
  const p=P[c.i],t=player?S.teams[k]:null;
  txt('aName',player?t.n:'Watching · Room '+ROOM);txt('aPurse',player?fmt(t.purse):'');
  const tier=p.rt>=90?'Elite '+p.rt:p.rt>=84?'Star '+p.rt:p.rt>=76?'Solid '+p.rt:'Value '+p.rt;
- txt('pMeta',[ROLE[p.r],p.os?p.c:'India',p.S==='L'?'Legend':p.S==='R'?'Retained · '+p.T:'Auction list',tier].join(' · '));
+ txt('pMeta',[ROLE[p.r],p.os?p.c:'India',p.S==='L'?'Legend':p.S==='R'?'Retained · '+p.T:'Auction list',tier].join(' · ')+(wish.has(c.i)?' · ★ TARGET':''));
  txt('pName',p.n);txt('pBase',`Base ${fmt(p.b)} · Lot ${Math.min(S.lots.pos+1,S.lots.total)}/${S.lots.total}${S.lots.round===2?' · Accelerated':''}`);
  txt('bLbl',c.lead==null?'Opening bid':'Current bid');txt('bAmt',fmt(c.bid));
  if(lastBid!==null&&lastLot===c.lot&&lastBid!==c.bid){const a=$('bAmt');a.classList.remove('pulse');void a.offsetWidth;a.classList.add('pulse')}
@@ -573,6 +576,27 @@ $('openLog').onclick=()=>openSheet('Auction log',()=>{const ol=document.createEl
  if(!logs.length)ol.append(li('No lots completed yet','',''));
  logs.forEach(x=>{const p=P[x.i];ol.append(li(p.n,x.sold?T(x.k):'Unsold',x.sold?fmt(x.pr):'—'))});
  $('shBody').replaceChildren(ol)});
+$('openPool').onclick=()=>openSheet('Upcoming pool & ★ targets',()=>{
+ const wrap=document.createElement('div'),inp=document.createElement('input');
+ inp.type='text';inp.placeholder='Search upcoming player…';inp.style.marginBottom='10px';
+ const ol=document.createElement('ol');ol.className='ll';
+ const drawList=()=>{
+  const q=inp.value.trim().toLowerCase(),up=S.upcoming||[];
+  ol.innerHTML='';
+  const items=up.filter(i=>!q||P[i].n.toLowerCase().includes(q)||P[i].r.toLowerCase().includes(q));
+  if(!items.length){ol.append(li('No matching upcoming players','',''));return}
+  items.slice(0,50).forEach(i=>{
+   const p=P[i],l=document.createElement('li'),left=document.createElement('span'),btn=document.createElement('button');
+   left.textContent=`${p.n} (${p.r} · ${fmt(p.b)})`;
+   btn.textContent=wish.has(i)?'★':'☆';
+   btn.style.cssText='min-height:32px;padding:0 10px;background:none;font-size:18px;color:'+(wish.has(i)?'var(--gold)':'var(--mute)');
+   btn.onclick=()=>{wish.has(i)?wish.delete(i):wish.add(i);saveWish();drawList();renderAuc()};
+   l.append(left,btn);ol.append(l);
+  });
+ };
+ inp.oninput=drawList;drawList();
+ wrap.append(inp,ol);$('shBody').replaceChildren(wrap);
+});
 function openName(){if(myT()<0)return;$('nmIn').value=me().n;$('nameSheet').classList.remove('hide');setTimeout(()=>$('nmIn').focus(),50)}
 $('lbRen').onclick=openName;$('nmClose').onclick=()=>$('nameSheet').classList.add('hide');
 $('nmSave').onclick=()=>{const n=$('nmIn').value.trim();if(!n)return;send({t:'name',n});$('nameSheet').classList.add('hide')};

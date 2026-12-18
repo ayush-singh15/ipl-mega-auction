@@ -47,7 +47,9 @@ export class Engine {
     if (c.ps.includes(k)) return "You passed on this player";
     if (t.sq.length >= g.cfg.max) return "Squad full";
     if (p.os && this.osN(t) >= g.cfg.os) return "Overseas slots full";
+    const reserve = Math.max(0, (g.cfg.max - t.sq.length - 1) * 20);
     if (t.purse < a) return `Not enough purse for ${fmt(a)}`;
+    if (t.purse - a < reserve) return `Save ${fmt(reserve)} for remaining slots (max ${fmt(Math.max(0, t.purse - reserve))})`;
     return "";
   }
 
@@ -264,7 +266,11 @@ export class Engine {
     g.autoAt = null;
     if (!c || c.done || !this.running()) return;
     const nb = this.nextBid();
-    const left = this.live().filter((k) => k !== c.lead && !c.ps.includes(k) && this.room(k) && g.teams[k].purse >= nb);
+    const left = this.live().filter((k) => {
+      const t = g.teams[k];
+      const res = Math.max(0, (g.cfg.max - t.sq.length - 1) * 20);
+      return k !== c.lead && !c.ps.includes(k) && this.room(k) && t.purse - nb >= res;
+    });
     if (!left.length) { g.autoAt = this.now + AUTO_MS; g.say = c.lead != null ? "Everyone else passed" : "No bidders"; }
   }
   bid(pid, d) {
@@ -280,7 +286,11 @@ export class Engine {
     c.h.push([c.bid, c.lead]); c.bid = a; c.lead = k;
     c.ps = c.ps.filter((x) => x !== k);
     g.lastBid = { id: ++g.bidSeq, k, a };
-    g.say = "";
+    const prevK = c.h.length ? c.h[c.h.length - 1][1] : null;
+    if (a >= 1500 && c.h.length >= 4) g.say = `🔥 Bidding war! ${fmt(a)} for ${P[c.i].n}!`;
+    else if (prevK != null && prevK !== k && c.h.length >= 2) g.say = `⚔️ ${g.teams[k].n} vs ${g.teams[prevK].n}!`;
+    else if (a >= 1000) g.say = `💰 Big money! ${fmt(a)} on the board!`;
+    else g.say = "";
     this.startClock(g.cfg.t);
     this.checkAuto();
     this.scheduleBot();
@@ -330,7 +340,10 @@ export class Engine {
     const k = willing[(c.lot + c.h.length) % willing.length];
     c.h.push([c.bid, c.lead]); c.bid = nb; c.lead = k;
     g.lastBid = { id: ++g.bidSeq, k, a: nb };
-    g.say = "";
+    const prevK = c.h.length ? c.h[c.h.length - 1][1] : null;
+    if (nb >= 1500 && c.h.length >= 4) g.say = `🔥 Bidding war! ${fmt(nb)} for ${P[c.i].n}!`;
+    else if (prevK != null && prevK !== k && c.h.length >= 2) g.say = `⚔️ ${g.teams[k].n} vs ${g.teams[prevK].n}!`;
+    else g.say = "";
     this.startClock(g.cfg.t);
     this.checkAuto();
     this.scheduleBot();
@@ -587,6 +600,7 @@ export class Engine {
       watchers: Object.keys(g.players).filter((pid) => this.teamOf(pid) < 0 && this.io.online(pid)).length,
       pause: { admin: g.pause.admin, away: g.pause.away.slice(), by: g.pause.by || null },
       lots: { pos: g.pos, total: g.q.length, round: g.round, unsold: g.unsold.length },
+      upcoming: g.phase === "auction" ? g.q.slice(g.pos + 1, g.pos + 60) : [],
     };
     if (c) v.cur = { i: c.i, bid: c.bid, lead: c.lead, ps: c.ps, lot: c.lot, done: c.done, rtm: c.rtm ? { k: c.rtm.k, endIn: Math.max(0, c.rtm.endAt - now) } : null, next: c.done ? c.bid : this.nextBid(), h: c.h.length, t: g.cfg.t, endIn: c.endAt != null ? Math.max(0, c.endAt - now) : null, rem: c.rem };
     return v;
