@@ -144,7 +144,7 @@ async function analyzeWithGemini(env, g) {
     {
       method: "POST",
       headers: { "content-type": "application/json" },
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(18000),
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
@@ -201,7 +201,7 @@ async function simulateFinalWithGemini(env, g) {
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          signal: AbortSignal.timeout(12000),
+          signal: AbortSignal.timeout(18000),
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: { responseMimeType: "application/json", temperature: 0.7 },

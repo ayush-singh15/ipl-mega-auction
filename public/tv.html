@@ -47,6 +47,8 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.1;overflow
 .champ{background:var(--gold);color:#1b1404;border-radius:22px;padding:26px 30px;margin:18px 0}.champ b{font-size:clamp(40px,5vw,72px);display:block}
 .st li{display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-size:24px;font-weight:700}
 .st{list-style:none;padding:0;margin:0}
+.float-r{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(14,22,48,.95);border:2px solid var(--gold);border-radius:999px;padding:12px 26px;font-weight:800;font-size:28px;z-index:40;pointer-events:none;animation:rfloat 1.7s ease forwards}
+@keyframes rfloat{0%{opacity:0;transform:translate(-50%,20px) scale(.9)}15%{opacity:1;transform:translate(-50%,0) scale(1.08)}80%{opacity:1;transform:translate(-50%,-30px)}100%{opacity:0;transform:translate(-50%,-55px)}}
 @media(max-width:900px){.lobby,.auc{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
@@ -60,7 +62,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.1;overflow
  <div class="card" style="margin-top:16px"><div class="row"><div><div class="meta" id="bLbl"></div><div class="amt" id="bAmt"></div></div><div class="clock" id="clock"></div></div><div class="lead" id="lead"></div><div class="say" id="say"></div></div>
  </div><aside class="side" id="side"></aside></div></section>
 <section id="vPick" class="hide res"><h1 style="font-size:56px">Picking Playing XIs</h1><ul class="tl" id="pk"></ul></section>
-<section id="vDone" class="hide res"><h1 style="font-size:56px">Results</h1><div class="champ"><span class="meta" style="color:#4a3a10">Champion</span><b id="champ"></b><span id="champS"></span></div><ol class="st" id="st"></ol></section>
+<section id="vDone" class="hide res"><h1 style="font-size:56px">Results</h1><div class="champ"><span class="meta" style="color:#4a3a10">Champion</span><b id="champ"></b><span id="champS" style="font-weight:700;font-size:22px"></span><div id="champOpp" style="margin-top:6px;font-size:18px;font-weight:700;color:#3a2b08"></div><p id="champWhy" style="margin:10px 0 0;font-size:18px;line-height:1.4;color:#2b2006"></p></div><ol class="st" id="st"></ol></section>
 <div class="stamp hide" id="stamp"><div><b id="stB"></b><p id="stP"></p></div></div>
 <div class="ann" id="ann"><i></i><b id="anT"></b><span id="anA"></span></div>
 <div class="paused hide" id="pause"><div><h2>Paused</h2><p id="pauseM"></p></div></div>
@@ -73,7 +75,7 @@ const fmt=l=>l>=100?'₹'+(+(l/100).toFixed(2))+' Cr':'₹'+l+' L';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ROLE={BAT:'Batter',AR:'All-rounder',WK:'Wicketkeeper',BOWL:'Bowler'};
 const ROOM=(location.pathname.match(/\/tv\/([A-Za-z]{4})/)||[])[1]?.toUpperCase()||'';
-let S=null,got=0,lastFlash=null,lastBid=null,qrDone=false,annT=null,retry=800;
+let S=null,got=0,lastFlash=null,lastBid=null,lastReact=null,qrDone=false,annT=null,retry=800;
 function show(v){['vWait','vLobby','vAuc','vPick','vDone'].forEach(x=>$(x).classList.toggle('hide',x!==v))}
 function connect(){const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+ROOM+'?tv=1');
  ws.onopen=()=>{retry=800};ws.onmessage=e=>{if(e.data==='pong')return;let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.t==='state'){S=m.s;got=Date.now();render()}};
@@ -82,7 +84,7 @@ function connect(){const ws=new WebSocket((location.protocol==='https:'?'wss://'
 const live=()=>S.teams.map((t,k)=>({t,k})).filter(x=>!x.t.gone);
 let primed=false;
 function render(){
- if(!primed){primed=true;lastFlash=S.flash?S.flash.id:0;lastBid=S.lastBid?S.lastBid.id:0}
+ if(!primed){primed=true;lastFlash=S.flash?S.flash.id:0;lastBid=S.lastBid?S.lastBid.id:0;lastReact=S.react?S.react.id:0}
  if(S.phase==='lobby'){show('vLobby');$('code').textContent=ROOM;const url=location.origin+'/r/'+ROOM;$('url').textContent=url.replace(/^https?:\/\//,'');
   if(!qrDone){qrDone=true;const c=$('qr'),ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,600,600);try{const q=new QRLib.QRCode(-1,QRLib.ECL.M);q.addData(url);q.make();const n=q.getModuleCount(),s=Math.floor(600/(n+8)),o=Math.floor((600-s*n)/2);ctx.fillStyle='#070c1f';for(let r=0;r<n;r++)for(let x=0;x<n;x++)if(q.isDark(r,x))ctx.fillRect(o+x*s,o+r*s,s,s)}catch(e){}}
   $('teams').innerHTML=live().map(({t})=>`<li><span class="dot" style="background:${t.c}"></span>${esc(t.n)}${t.uid===S.admin?' <span class="mute" style="font-size:13px">HOST</span>':''}</li>`).join('')||'<li class="mute">Waiting for teams…</li>';return}
@@ -94,14 +96,18 @@ function render(){
   $('say').textContent=S.say||'';
   $('side').innerHTML=live().map(({t})=>`<div class="sq" style="--c:${t.c}"><div class="h"><span style="color:var(--ink)">${esc(t.n)}</span><span>${fmt(t.purse)}</span></div><div class="s">${t.sq.length}/${S.cfg.max} players${t.on?'':' · offline'}</div><ol>${t.sq.slice(-4).reverse().map(x=>`<li><span>${esc(P[x.i].n)}</span><span class="mute">${fmt(x.pr)}</span></li>`).join('')}</ol></div>`).join('');
   const paused=S.pause.admin||S.pause.away.length;$('pause').classList.toggle('hide',!paused);
-  $('pauseM').textContent=S.pause.away.length?'Waiting for '+S.pause.away.map(k=>S.teams[k].n).join(', '):'';
-  const f=S.flash;if(f&&f.id!==lastFlash){lastFlash=f.id;{const st=$('stamp');st.className='stamp'+(f.sold?'':' un');$('stB').textContent=f.sold?'Sold':'Unsold';$('stP').textContent=f.sold?`${P[f.i].n} · ${S.teams[f.k].n} · ${fmt(f.pr)}`:P[f.i].n;setTimeout(()=>st.classList.add('hide'),1500)}}
+  $('pauseM').textContent=S.pause.away.length?'Waiting for '+S.pause.away.map(k=>S.teams[k].n).join(', '):(S.pause.by?`Paused by ${S.pause.by}`:'');
+  const f=S.flash;if(f&&f.id!==lastFlash){lastFlash=f.id;{const st=$('stamp');st.className='stamp'+(f.sold?'':' un');$('stB').textContent=f.sold?'🔨 SOLD!':'UNSOLD';$('stP').textContent=f.sold?`${P[f.i].n} · ${S.teams[f.k].n} · ${fmt(f.pr)}`:P[f.i].n;setTimeout(()=>st.classList.add('hide'),1700)}}
+  const rc=S.react;if(rc&&rc.id!==lastReact){lastReact=rc.id;const d=document.createElement('div');d.className='float-r';d.style.borderColor=rc.c;d.textContent=`${rc.em} ${rc.n}`;document.body.append(d);setTimeout(()=>d.remove(),1750)}
   const b=S.lastBid;if(b&&b.id!==lastBid){lastBid=b.id;{const el=$('ann');el.style.setProperty('--c',S.teams[b.k].c);$('anT').textContent=S.teams[b.k].n;$('anA').textContent=fmt(b.a);el.classList.remove('show');void el.offsetWidth;el.classList.add('show');annT=Date.now()}}
   tick();return}
  $('pause').classList.add('hide');$('ann').classList.remove('show');
  if(S.phase==='pick'){show('vPick');$('pk').innerHTML=live().map(({t})=>`<li><span class="dot" style="background:${t.c}"></span>${esc(t.n)}<span style="margin-left:auto;color:${t.lk?'var(--ok)':'var(--mute)'}">${t.lk?'Locked ✓':'Picking…'}</span></li>`).join('');return}
- if(S.phase==='done'&&S.res){show('vDone');const r=S.res,top=r.order[0];$('champ').textContent=S.teams[top].n;$('champS').textContent=`Strongest Playing XI · ${r.score[top]}`;
-  $('st').innerHTML=r.order.map((k,i)=>`<li><span><span class="dot" style="background:${S.teams[k].c};margin-right:12px"></span>${i+1}. ${esc(S.teams[k].n)}</span><span style="color:var(--gold)">${r.score[k]}</span></li>`).join('')}}
+ if(S.phase==='done'&&S.res){show('vDone');const r=S.res,top=r.order[0];$('champ').textContent=S.teams[top].n;$('champS').textContent=`Strongest Playing XI · ${r.score[top]}`+(r.ai?' · AI Form Rated':'');
+  const opps=r.order.slice(1).map((k,idx)=>`#${idx+2} ${S.teams[k].n} (${r.score[k]})`).join(' · ');
+  $('champOpp').textContent=opps?`Opponents: ${opps}`:'';
+  $('champWhy').textContent=r.aiPending?'Analyzing recent IPL, international & domestic form…':(r.reason||'');
+  $('st').innerHTML=r.order.map((k,i)=>{const an=(r.analysis||{})[k];return `<li><div style="flex:1"><span class="dot" style="background:${S.teams[k].c};margin-right:12px"></span>${i+1}. ${esc(S.teams[k].n)}${an?.strengths?`<div style="font-size:15px;font-weight:500;color:var(--ok);margin-top:4px">+ ${esc(an.strengths)}</div>`:''}${an?.weaknesses?`<div style="font-size:15px;font-weight:500;color:var(--bad);margin-top:2px">- ${esc(an.weaknesses)}</div>`:''}</div><span style="color:var(--gold)">${r.score[k]}</span></li>`}).join('')}}
 function tick(){if(!S||S.phase!=='auction'||!S.cur)return;const c=S.cur;
  if(!c.t||c.done||(c.endIn==null&&c.rem==null)){$('clock').textContent='';return}
  const left=c.endIn!=null?Math.max(0,c.endIn-(Date.now()-got)):c.rem,s=Math.ceil(left/1000);$('clock').textContent=c.endIn==null?'II':s;$('clock').classList.toggle('hot',s<=3)}
