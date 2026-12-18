@@ -1,31 +1,90 @@
 // IPL Mega Auction on Cloudflare Workers.
-// Every phone is equal: the auction itself lives in a "room" (one Durable Object),
-// so it keeps running whoever drops out.
+// Every phone is equal: each auction lives in its own Room Durable Object,
+// while a singleton Hub Durable Object tracks live players, public matchmaking, and site traffic.
 import { DurableObject } from "cloudflare:workers";
 import { Engine, newGame } from "./engine.js";
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ";
 const ROOM_TTL_MS = 3 * 24 * 60 * 60 * 1000;
-const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (x) => CODE_CHARS[x % CODE_CHARS.length]).join("");
+const TOUCH_THROTTLE_MS = 5 * 60 * 1000;
+const STALE_ROOM_MS = 15 * 60 * 1000;
+
+const newCode = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(4)), (x) => CODE_CHARS[x % CODE_CHARS.length]).join("");
+
 const page = async (env, url, name) => {
   let a = await env.ASSETS.fetch(new Request(new URL("/" + name, url)));
   if (!a.ok) a = await env.ASSETS.fetch(new Request(new URL("/" + name + ".html", url)));
-  return new Response(a.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  return new Response(a.body, {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  });
 };
 
+const hubStub = (env) => env.HUB.get(env.HUB.idFromName("global"));
+
+async function createRoom(env, pub = false) {
+  for (let i = 0; i < 8; i++) {
+    const room = newCode();
+    const key = crypto.randomUUID().replace(/-/g, "");
+    const r = await env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(
+      `https://room/init?key=${key}&room=${room}&pub=${pub ? "1" : "0"}`
+    );
+    if (r.ok) return { room, key };
+  }
+  return null;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
 
     if (path === "/api/new" && request.method === "POST") {
-      for (let i = 0; i < 8; i++) {
-        const room = newCode();
-        const key = crypto.randomUUID().replace(/-/g, "");
-        const r = await env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(`https://room/init?key=${key}`);
-        if (r.ok) return Response.json({ room, key });
+      const created = await createRoom(env, false);
+      if (!created) return new Response("Could not create a room, try again", { status: 503 });
+      ctx.waitUntil(
+        hubStub(env)
+          .fetch("https://hub/event", {
+            method: "POST",
+            body: JSON.stringify({ type: "created", room: created.room, pub: false }),
+          })
+          .catch(() => {})
+      );
+      return Response.json(created);
+    }
+
+    if (path === "/api/match" && request.method === "POST") {
+      const res = await hubStub(env).fetch("https://hub/match", { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.room) return Response.json({ room: data.room, created: false });
       }
-      return new Response("Could not create a room, try again", { status: 503 });
+      const created = await createRoom(env, true);
+      if (!created) return new Response("Could not create a public room, try again", { status: 503 });
+      await hubStub(env).fetch("https://hub/event", {
+        method: "POST",
+        body: JSON.stringify({ type: "created", room: created.room, pub: true }),
+      });
+      return Response.json({ room: created.room, key: created.key, created: true });
+    }
+
+    if (path === "/api/stats" && request.method === "GET") {
+      return hubStub(env).fetch("https://hub/stats");
+    }
+
+    if (path === "/api/visit" && request.method === "POST") {
+      const body = await request.text();
+      ctx.waitUntil(hubStub(env).fetch("https://hub/visit", { method: "POST", body }).catch(() => {}));
+      return new Response(null, { status: 204 });
+    }
+
+    if (path === "/api/admin/stats" && request.method === "GET") {
+      const key = request.headers.get("x-admin-key") || url.searchParams.get("key") || "";
+      if (!env.ADMIN_KEY || key !== env.ADMIN_KEY) {
+        return Response.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      return hubStub(env).fetch("https://hub/admin");
     }
 
     const ws = path.match(/^\/ws\/([A-Z]{4})$/);
@@ -36,10 +95,13 @@ export default {
 
     let m;
     if ((m = path.match(/^\/[rj]\/([A-Za-z]{4})\/?$/))) {
-      if (m[1] !== m[1].toUpperCase() || path.startsWith("/j/")) return Response.redirect(new URL("/r/" + m[1].toUpperCase(), url), 302);
+      if (m[1] !== m[1].toUpperCase() || path.startsWith("/j/")) {
+        return Response.redirect(new URL("/r/" + m[1].toUpperCase(), url), 302);
+      }
       return page(env, url, "play");
     }
     if ((m = path.match(/^\/tv\/([A-Za-z]{4})\/?$/))) return page(env, url, "tv");
+    if (path === "/admin" || path === "/admin/") return page(env, url, "admin");
 
     return env.ASSETS.fetch(request);
   },
@@ -52,19 +114,67 @@ export class Room extends DurableObject {
     this.ctx.blockConcurrencyWhile(async () => {
       this.g = (await this.ctx.storage.get("g")) || null;
       this.key = (await this.ctx.storage.get("key")) || null;
+      this.meta = (await this.ctx.storage.get("meta")) || null;
     });
     this.closing = null;
+    this.lastSaved = null;
+    this.lastTouch = 0;
+    this.lastAlarm = 0;
+    this.lastHubCount = -1;
+    this.lastHubPhase = null;
   }
 
   engine() {
     return new Engine(this.g, {
       now: () => Date.now(),
       online: (pid) => this.sockets(pid).length > 0,
-      tell: (pid, text) => this.sockets(pid).forEach((w) => { try { w.send(JSON.stringify({ t: "msg", text })); } catch (e) {} }),
+      tell: (pid, text) =>
+        this.sockets(pid).forEach((w) => {
+          try {
+            w.send(JSON.stringify({ t: "msg", text }));
+          } catch (e) {}
+        }),
     });
   }
+
   sockets(pid) {
     return this.ctx.getWebSockets("p").filter((w) => w !== this.closing && (w.deserializeAttachment() || {}).pid === pid);
+  }
+
+  playerCount() {
+    const pids = new Set();
+    for (const w of this.ctx.getWebSockets("p")) {
+      if (w === this.closing) continue;
+      const a = w.deserializeAttachment() || {};
+      if (a.pid) pids.add(a.pid);
+    }
+    return pids.size;
+  }
+
+  syncHub(extra = {}) {
+    if (!this.meta?.room || !this.g) return;
+    const count = this.playerCount();
+    const phase = this.g.phase;
+    const started = phase !== "lobby" && this.lastHubPhase === "lobby" ? 1 : 0;
+    const changed = count !== this.lastHubCount || phase !== this.lastHubPhase || extra.addPlayMs > 0 || started > 0;
+    if (!changed) return;
+    this.lastHubCount = count;
+    this.lastHubPhase = phase;
+    this.ctx.waitUntil(
+      hubStub(this.env)
+        .fetch("https://hub/room-sync", {
+          method: "POST",
+          body: JSON.stringify({
+            room: this.meta.room,
+            pub: !!this.meta.pub,
+            count,
+            phase,
+            started,
+            addPlayMs: extra.addPlayMs || 0,
+          }),
+        })
+        .catch(() => {})
+    );
   }
 
   async fetch(request) {
@@ -72,9 +182,16 @@ export class Room extends DurableObject {
     if (url.pathname === "/init") {
       if (this.key) return new Response("taken", { status: 409 });
       this.key = url.searchParams.get("key");
+      this.meta = {
+        room: url.searchParams.get("room") || "",
+        pub: url.searchParams.get("pub") === "1",
+      };
       this.g = newGame();
-      await this.ctx.storage.put({ key: this.key, g: this.g, touched: Date.now() });
-      await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
+      const now = Date.now();
+      this.lastTouch = now;
+      this.lastSaved = JSON.stringify(this.g);
+      await this.ctx.storage.put({ key: this.key, meta: this.meta, g: this.g, touched: now });
+      await this.ctx.storage.setAlarm(now + ROOM_TTL_MS);
       return new Response("ok");
     }
 
@@ -93,33 +210,54 @@ export class Room extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
     this.ctx.acceptWebSocket(server, [tv ? "tv" : "p"]);
-    server.serializeAttachment({ pid: tv ? null : pid, tv });
+    server.serializeAttachment({ pid: tv ? null : pid, tv, joinedAt: Date.now() });
     if (!tv) {
       const e = this.engine();
       e.ensure(pid);
       if (url.searchParams.get("key") && url.searchParams.get("key") === this.key) this.g.admin = pid;
       e.online(pid);
     }
-    await this.commit();
+    await this.commit(this.engine(), true, true);
+    this.syncHub();
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  async commit(e = this.engine(), touch = true) {
+  async commit(e = this.engine(), touch = true, force = false) {
     e.tick();
     const now = Date.now();
-    await this.ctx.storage.put(touch ? { g: this.g, touched: now } : { g: this.g });
-    const view = e.view();
-    const body = JSON.stringify(view);
-    for (const w of this.ctx.getWebSockets()) {
-      if (w === this.closing) continue;
-      const a = w.deserializeAttachment() || {};
-      if (!a.tv && !a.pid) continue;
-      const p = a.pid && this.g.players[a.pid];
-      const me = p ? { uid: p.uid, team: e.teamOf(a.pid), admin: this.g.admin === a.pid } : null;
-      try { w.send(`{"t":"state","me":${JSON.stringify(me)},"s":${body}}`); } catch (x) {}
+    const serialized = JSON.stringify(this.g);
+    const changed = force || serialized !== this.lastSaved;
+
+    if (changed) {
+      this.lastSaved = serialized;
+      const shouldTouch = touch && now - this.lastTouch > TOUCH_THROTTLE_MS;
+      if (shouldTouch) {
+        this.lastTouch = now;
+        await this.ctx.storage.put({ g: this.g, touched: now });
+      } else {
+        await this.ctx.storage.put({ g: this.g });
+      }
+
+      const view = e.view();
+      const body = JSON.stringify(view);
+      for (const w of this.ctx.getWebSockets()) {
+        if (w === this.closing) continue;
+        const a = w.deserializeAttachment() || {};
+        if (!a.tv && !a.pid) continue;
+        const p = a.pid && this.g.players[a.pid];
+        const me = p ? { uid: p.uid, team: e.teamOf(a.pid), admin: this.g.admin === a.pid } : null;
+        try {
+          w.send(`{"t":"state","me":${JSON.stringify(me)},"s":${body}}`);
+        } catch (x) {}
+      }
     }
+
     const wake = e.nextWake();
-    await this.ctx.storage.setAlarm(wake != null ? Math.max(wake, now + 50) : now + ROOM_TTL_MS);
+    const nextAlarm = wake != null ? Math.max(wake, now + 50) : now + ROOM_TTL_MS;
+    if (changed || Math.abs(nextAlarm - this.lastAlarm) > 1000) {
+      this.lastAlarm = nextAlarm;
+      await this.ctx.storage.setAlarm(nextAlarm);
+    }
   }
 
   async webSocketMessage(ws, message) {
@@ -127,27 +265,42 @@ export class Room extends DurableObject {
     const a = ws.deserializeAttachment() || {};
     if (a.tv || !a.pid) return;
     let m;
-    try { m = JSON.parse(message); } catch (x) { return; }
+    try {
+      m = JSON.parse(message);
+    } catch (x) {
+      return;
+    }
     if (!m || typeof m !== "object") return;
     const e = this.engine();
     e.handle(a.pid, m);
-    await this.commit(e);
+    await this.commit(e, true, false);
+    this.syncHub();
   }
 
   async webSocketClose(ws, code) {
-    try { ws.close(code >= 3000 && code < 5000 ? code : 1000, ""); } catch (x) {}
+    try {
+      ws.close(code >= 3000 && code < 5000 ? code : 1000, "");
+    } catch (x) {}
     await this.dropped(ws);
   }
-  async webSocketError(ws) { await this.dropped(ws); }
+
+  async webSocketError(ws) {
+    await this.dropped(ws);
+  }
+
   async dropped(ws) {
     if (!this.g) return;
     const a = ws.deserializeAttachment() || {};
+    const playMs = !a.tv && a.joinedAt ? Math.min(Math.max(0, Date.now() - a.joinedAt), 12 * 60 * 60 * 1000) : 0;
     this.closing = ws;
     try {
       const e = this.engine();
       if (a.pid && !e.io.online(a.pid)) e.offline(a.pid);
-      await this.commit(e);
-    } finally { this.closing = null; }
+      await this.commit(e, true, false);
+      this.syncHub({ addPlayMs: playMs });
+    } finally {
+      this.closing = null;
+    }
   }
 
   async alarm() {
@@ -155,9 +308,193 @@ export class Room extends DurableObject {
     const touched = (await this.ctx.storage.get("touched")) || 0;
     if (Date.now() - touched > ROOM_TTL_MS && !this.ctx.getWebSockets().length) {
       await this.ctx.storage.deleteAll();
-      this.g = null; this.key = null;
+      this.g = null;
+      this.key = null;
       return;
     }
-    await this.commit(this.engine(), false);
+    await this.commit(this.engine(), false, false);
+    this.syncHub();
+  }
+}
+
+export class Hub extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.rooms = new Map();
+    this.dirty = false;
+    this.ctx.blockConcurrencyWhile(async () => {
+      this.stats = (await this.ctx.storage.get("stats")) || {
+        visitors: 0,
+        views: 0,
+        gamesCreated: 0,
+        gamesStarted: 0,
+        totalPlayMs: 0,
+        daily: {},
+      };
+      this.seen = new Set((await this.ctx.storage.get("seen")) || []);
+    });
+  }
+
+  todayKey() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  dayBucket() {
+    const k = this.todayKey();
+    if (!this.stats.daily[k]) {
+      this.stats.daily[k] = { visitors: 0, views: 0, games: 0, playMs: 0 };
+      const keys = Object.keys(this.stats.daily).sort();
+      while (keys.length > 30) delete this.stats.daily[keys.shift()];
+    }
+    return this.stats.daily[k];
+  }
+
+  pruneRooms() {
+    const cutoff = Date.now() - STALE_ROOM_MS;
+    for (const [code, info] of this.rooms) {
+      if (info.updatedAt < cutoff || info.count <= 0) {
+        if (info.updatedAt < cutoff || (info.count <= 0 && Date.now() - info.updatedAt > 60000)) {
+          this.rooms.delete(code);
+        }
+      }
+    }
+  }
+
+  scheduleFlush() {
+    if (this.dirty) return;
+    this.dirty = true;
+    this.ctx.waitUntil(
+      this.ctx.storage.setAlarm(Date.now() + 5000).catch(() => {})
+    );
+  }
+
+  async alarm() {
+    if (!this.dirty) return;
+    this.dirty = false;
+    const seenArr = Array.from(this.seen).slice(-4000);
+    this.seen = new Set(seenArr);
+    await this.ctx.storage.put({ stats: this.stats, seen: seenArr });
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    this.pruneRooms();
+
+    if (url.pathname === "/stats") {
+      let livePlayers = 0;
+      let activeRooms = 0;
+      let publicOpen = 0;
+      for (const info of this.rooms.values()) {
+        if (info.count > 0) {
+          livePlayers += info.count;
+          activeRooms++;
+          if (info.pub && info.phase === "lobby" && info.count < 10) publicOpen++;
+        }
+      }
+      return Response.json(
+        { livePlayers, activeRooms, publicOpen },
+        { headers: { "cache-control": "no-store" } }
+      );
+    }
+
+    if (url.pathname === "/match" && request.method === "POST") {
+      let best = null;
+      for (const [code, info] of this.rooms) {
+        if (info.pub && info.phase === "lobby" && info.count > 0 && info.count < 10) {
+          if (!best || info.count > best.count) best = { room: code, count: info.count };
+        }
+      }
+      return Response.json(best || {});
+    }
+
+    if (url.pathname === "/visit" && request.method === "POST") {
+      let body = {};
+      try {
+        body = await request.json();
+      } catch (e) {}
+      const vid = String(body.vid || "").slice(0, 64);
+      const day = this.dayBucket();
+      this.stats.views++;
+      day.views++;
+      if (vid && !this.seen.has(vid)) {
+        this.seen.add(vid);
+        this.stats.visitors++;
+        day.visitors++;
+      }
+      this.scheduleFlush();
+      return new Response(null, { status: 204 });
+    }
+
+    if (url.pathname === "/event" && request.method === "POST") {
+      let ev = {};
+      try {
+        ev = await request.json();
+      } catch (e) {}
+      if (ev.type === "created" && ev.room) {
+        this.stats.gamesCreated++;
+        this.dayBucket().games++;
+        this.rooms.set(ev.room, {
+          count: 0,
+          phase: "lobby",
+          pub: !!ev.pub,
+          updatedAt: Date.now(),
+        });
+        this.scheduleFlush();
+      }
+      return new Response(null, { status: 204 });
+    }
+
+    if (url.pathname === "/room-sync" && request.method === "POST") {
+      let s = {};
+      try {
+        s = await request.json();
+      } catch (e) {}
+      if (s.room) {
+        if (s.count <= 0 && s.phase === "done") {
+          this.rooms.delete(s.room);
+        } else {
+          this.rooms.set(s.room, {
+            count: s.count || 0,
+            phase: s.phase || "lobby",
+            pub: !!s.pub,
+            updatedAt: Date.now(),
+          });
+        }
+      }
+      if (s.started) {
+        this.stats.gamesStarted += s.started;
+        this.scheduleFlush();
+      }
+      if (s.addPlayMs > 0) {
+        this.stats.totalPlayMs += s.addPlayMs;
+        this.dayBucket().playMs += s.addPlayMs;
+        this.scheduleFlush();
+      }
+      return new Response(null, { status: 204 });
+    }
+
+    if (url.pathname === "/admin") {
+      let livePlayers = 0;
+      const rooms = [];
+      for (const [code, info] of this.rooms) {
+        if (info.count > 0) {
+          livePlayers += info.count;
+          rooms.push({ room: code, count: info.count, phase: info.phase, pub: info.pub });
+        }
+      }
+      rooms.sort((a, b) => b.count - a.count);
+      return Response.json(
+        {
+          livePlayers,
+          activeRooms: rooms.length,
+          rooms,
+          stats: this.stats,
+          today: this.todayKey(),
+        },
+        { headers: { "cache-control": "no-store" } }
+      );
+    }
+
+    return new Response("Not found", { status: 404 });
   }
 }

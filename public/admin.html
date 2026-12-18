@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070c1f">
+<title>Admin Traffic · IPL Mega Auction</title>
+<link rel="icon" href="/icon-64.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#070c1f;--card:#0e1630;--card2:#141e3e;--line:rgba(255,255,255,.08);--ink:#f3f5fb;--mute:#8b93b0;--gold:#e3c06e;--ok:#5fd3a0;--bad:#ff7070}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;padding:20px 16px 40px;max-width:920px;margin:0 auto}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.hd h1{margin:0;font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
+.hd img{width:32px;height:32px;border-radius:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--ok);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.stat .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:700}
+.stat .val{font-size:28px;font-weight:800;margin-top:4px;color:var(--ink)}
+.stat .sub{font-size:12.5px;color:var(--gold);margin-top:2px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--card2);color:var(--gold)}
+.tag.pub{background:rgba(95,211,160,.15);color:var(--ok)}
+.auth{max-width:380px;margin:12vh auto;text-align:center}
+input,button{font:inherit;color:inherit}
+input{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 14px;margin-top:10px}
+button{min-height:46px;padding:0 18px;border:0;border-radius:12px;font-weight:700;cursor:pointer;background:var(--gold);color:#1b1404}
+.ghost{background:var(--card2);color:var(--mute);border:1px solid var(--line)}
+.err{color:var(--bad);font-size:13.5px;min-height:20px;margin-top:8px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="vAuth" class="card auth hide">
+  <h2 style="margin:0 0 6px">Admin Traffic Dashboard</h2>
+  <p style="margin:0;color:var(--mute);font-size:14px">Enter your admin key to view live players &amp; traffic.</p>
+  <form id="fAuth">
+    <input type="password" id="kIn" placeholder="Admin key" autocomplete="current-password">
+    <button style="width:100%;margin-top:12px">Unlock Dashboard</button>
+    <div class="err" id="aErr"></div>
+  </form>
+</div>
+
+<div id="vDash" class="hide">
+  <div class="hd">
+    <h1><img src="/icon-64.png" alt="">IPL Auction · Admin Traffic</h1>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="pill" id="liveBadge">Live · 0 players</span>
+      <button class="ghost" id="bOut">Lock</button>
+    </div>
+  </div>
+
+  <div class="grid" id="cards"></div>
+
+  <div class="card">
+    <h3 style="margin:0 0 8px;font-size:15px">Active Rooms Right Now</h3>
+    <table>
+      <thead><tr><th>Room</th><th>Mode</th><th>Phase</th><th>Live Players</th></tr></thead>
+      <tbody id="tbRooms"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3 style="margin:0 0 8px;font-size:15px">Daily Traffic (Last 30 Days)</h3>
+    <table>
+      <thead><tr><th>Date</th><th>Visitors</th><th>Views</th><th>Games</th><th>Time Spent</th></tr></thead>
+      <tbody id="tbDaily"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const urlKey=new URLSearchParams(location.search).get('key');
+let key=urlKey||sessionStorage.getItem('ipl-admin-key')||'';
+let timer=null;
+
+function fmtMs(ms){
+  const sec=Math.round((ms||0)/1000);
+  if(sec<60)return sec+'s';
+  const m=Math.floor(sec/60),s=sec%60;
+  if(m<60)return m+'m '+s+'s';
+  const h=Math.floor(m/60),rm=m%60;
+  return h+'h '+rm+'m';
+}
+
+async function load(){
+  if(!key){$('vAuth').classList.remove('hide');$('vDash').classList.add('hide');return}
+  try{
+    const r=await fetch('/api/admin/stats',{headers:{'x-admin-key':key}});
+    if(r.status===401){
+      sessionStorage.removeItem('ipl-admin-key');key='';
+      $('aErr').textContent='Invalid admin key.';
+      $('vAuth').classList.remove('hide');$('vDash').classList.add('hide');
+      return;
+    }
+    if(!r.ok)throw 0;
+    sessionStorage.setItem('ipl-admin-key',key);
+    const d=await r.json();
+    $('vAuth').classList.add('hide');$('vDash').classList.remove('hide');
+    render(d);
+  }catch(e){
+    $('aErr').textContent='Could not load stats.';
+  }
+}
+
+function render(d){
+  const s=d.stats||{},td=(s.daily||{})[d.today]||{visitors:0,views:0,games:0,playMs:0};
+  const avgMs=s.visitors>0?Math.round((s.totalPlayMs||0)/s.visitors):0;
+  $('liveBadge').textContent=`Live · ${d.livePlayers} player${d.livePlayers===1?'':'s'} · ${d.activeRooms} room${d.activeRooms===1?'':'s'}`;
+
+  const cards=[
+    ['Live Players',d.livePlayers,`${d.activeRooms} active rooms`],
+    ['Unique Visitors',s.visitors||0,`Today: ${td.visitors||0}`],
+    ['Page Views',s.views||0,`Today: ${td.views||0}`],
+    ['Games Created',s.gamesCreated||0,`Started: ${s.gamesStarted||0}`],
+    ['Total Time Spent',fmtMs(s.totalPlayMs||0),`Today: ${fmtMs(td.playMs||0)}`],
+    ['Avg Time / Visitor',fmtMs(avgMs),'Server-tracked WebSocket time']
+  ];
+  $('cards').innerHTML=cards.map(([l,v,sub])=>`<div class="stat"><div class="lbl">${l}</div><div class="val">${v}</div><div class="sub">${sub}</div></div>`).join('');
+
+  const rooms=d.rooms||[];
+  $('tbRooms').innerHTML=rooms.length
+    ?rooms.map(r=>`<tr><td><b>${r.room}</b></td><td><span class="tag ${r.pub?'pub':''}">${r.pub?'Public':'Private'}</span></td><td>${r.phase}</td><td>${r.count}</td></tr>`).join('')
+    :'<tr><td colspan="4" style="color:var(--mute)">No active rooms right now.</td></tr>';
+
+  const days=Object.entries(s.daily||{}).sort((a,b)=>b[0].localeCompare(a[0]));
+  $('tbDaily').innerHTML=days.length
+    ?days.map(([dt,v])=>`<tr><td>${dt}</td><td>${v.visitors||0}</td><td>${v.views||0}</td><td>${v.games||0}</td><td>${fmtMs(v.playMs||0)}</td></tr>`).join('')
+    :'<tr><td colspan="5" style="color:var(--mute)">No traffic recorded yet.</td></tr>';
+}
+
+$('fAuth').onsubmit=e=>{e.preventDefault();key=$('kIn').value.trim();$('aErr').textContent='';load()};
+$('bOut').onclick=()=>{sessionStorage.removeItem('ipl-admin-key');key='';clearInterval(timer);load()};
+
+load();
+timer=setInterval(()=>{if(key)load()},5000);
+}
+</script>
+</body>
+</html>

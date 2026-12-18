@@ -500,6 +500,7 @@ function renderDone(){show('vDone');$('over').classList.add('hide');const r=S.re
 $('hAgain').onclick=()=>send({t:'host',k:'again'});
 
 window.__ipl={get s(){return S},get me(){return ME}};
+try{let v=localStorage.getItem('ipl-vid')||'';if(!v){v=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2));localStorage.setItem('ipl-vid',v)}fetch('/api/visit',{method:'POST',body:JSON.stringify({vid:v})}).catch(()=>{})}catch(e){}
 connect();
 }
 </script>

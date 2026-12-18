@@ -9,15 +9,21 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#070c1f;--card:#0e1630;--line:rgba(255,255,255,.08);--ink:#f3f5fb;--mute:#8b93b0;--gold:#e3c06e;--bad:#ff7070}
+:root{color-scheme:dark;--bg:#070c1f;--card:#0e1630;--line:rgba(255,255,255,.08);--ink:#f3f5fb;--mute:#8b93b0;--gold:#e3c06e;--ok:#5fd3a0;--bad:#ff7070}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px 18px}
 main{width:min(420px,100%);text-align:center}
-img{width:min(260px,70vw);border-radius:28px;display:block;margin:0 auto 22px}
+img{width:min(240px,64vw);border-radius:28px;display:block;margin:0 auto 18px}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.live{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13.5px;font-weight:600;color:var(--mute);margin-bottom:18px}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);display:inline-block}
+.live b{color:var(--ink)}
 button,input{font:inherit;color:inherit}
 button{width:100%;min-height:58px;border:0;border-radius:16px;font-weight:800;font-size:18px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
 .pri{background:var(--gold);color:#1b1404}
+.sec{background:#141e3e;color:var(--ink);border:1px solid var(--line);margin-top:10px}
+.sec small{display:block;font-size:12.5px;font-weight:500;color:var(--ok);margin-top:2px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
 input{min-height:58px;border-radius:16px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-size:20px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;text-align:center;min-width:0}
 .row button{background:#141e3e;width:auto;padding:0 22px}
@@ -28,8 +34,10 @@ input{min-height:58px;border-radius:16px;border:1px solid var(--line);background
 <body>
 <main>
  <h1>IPL Mega Auction</h1>
+ <div class="live" id="live"><i aria-hidden="true"></i><span id="liveT">Checking live players…</span></div>
  <img src="/logo.jpg" alt="IPL Mega Auction">
  <button class="pri" id="bNew">Create a room</button>
+ <button class="sec" id="bMatch">Play Online (Random Players)<small id="openT">Match into an open public room</small></button>
  <div class="or">or join a friend's room</div>
  <form class="row" id="fJoin"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Room code"><button>Join</button></form>
  <div class="err" id="err" role="alert"></div>
@@ -37,10 +45,34 @@ input{min-height:58px;border-radius:16px;border:1px solid var(--line);background
 <script>
 {
 const $=id=>document.getElementById(id);
+let vid='';
+try{vid=localStorage.getItem('ipl-vid')||'';if(!vid){vid=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2));localStorage.setItem('ipl-vid',vid)}}catch(e){}
+fetch('/api/visit',{method:'POST',body:JSON.stringify({vid})}).catch(()=>{});
+
+async function refreshLive(){
+ try{
+  const r=await fetch('/api/stats');if(!r.ok)return;
+  const s=await r.json();
+  const p=s.livePlayers||0,rm=s.activeRooms||0,op=s.publicOpen||0;
+  $('liveT').innerHTML=`<b>${p}</b> player${p===1?'':'s'} live · <b>${rm}</b> room${rm===1?'':'s'}`;
+  $('openT').textContent=op>0?`${op} public room${op===1?'':'s'} waiting for players`:'Start or join an open public room';
+ }catch(e){}
+}
+refreshLive();
+setInterval(refreshLive,10000);
+
 $('bNew').onclick=async()=>{$('bNew').disabled=true;$('bNew').textContent='Creating…';
  try{const r=await fetch('/api/new',{method:'POST'});if(!r.ok)throw 0;const j=await r.json();
   try{localStorage.setItem('ipl-key-'+j.room,j.key)}catch(e){}location.href='/r/'+j.room}
  catch(e){$('err').textContent='Could not create a room. Check your internet and try again.';$('bNew').disabled=false;$('bNew').textContent='Create a room'}};
+
+$('bMatch').onclick=async()=>{$('bMatch').disabled=true;$('err').textContent='';
+ const orig=$('bMatch').innerHTML;$('bMatch').textContent='Finding public room…';
+ try{const r=await fetch('/api/match',{method:'POST'});if(!r.ok)throw 0;const j=await r.json();
+  if(j.key){try{localStorage.setItem('ipl-key-'+j.room,j.key)}catch(e){}}
+  location.href='/r/'+j.room}
+ catch(e){$('err').textContent='Could not find a public room. Try again.';$('bMatch').disabled=false;$('bMatch').innerHTML=orig}};
+
 $('fJoin').onsubmit=e=>{e.preventDefault();const c=$('code').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){$('err').textContent='Room codes are 4 letters.';return}location.href='/r/'+c};
 }
 </script>
