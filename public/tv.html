@@ -9,12 +9,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* View-only big screen. Nothing here can be clicked to change the game. */
-:root{color-scheme:dark;--bg:#070c1f;--card:#0e1630;--line:rgba(255,255,255,.08);--ink:#f3f5fb;--mute:#8b93b0;--gold:#e3c06e;--ok:#5fd3a0;--bad:#ff7070}
+:root{color-scheme:dark;--bg:#070c1f;--card:rgba(14,22,48,.78);--line:rgba(227,192,110,.20);--ink:#f3f5fb;--mute:#9aa4c4;--gold:#e3c06e;--ok:#5fd3a0;--bad:#ff7070}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 Inter,system-ui,sans-serif;min-height:100vh;padding:clamp(16px,3vw,36px)}
+body{margin:0;background:radial-gradient(circle at 15% 15%,rgba(227,192,110,.15),transparent 42%),radial-gradient(circle at 85% 85%,rgba(59,130,246,.16),transparent 45%),var(--bg);background-attachment:fixed;color:var(--ink);font:18px/1.45 Inter,system-ui,sans-serif;min-height:100vh;padding:clamp(16px,3vw,36px)}
 h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.1;overflow-wrap:anywhere}
 .hide{display:none!important}.mute{color:var(--mute)}
-.card{background:var(--card);border-radius:22px;padding:clamp(18px,2.4vw,30px)}
+.card{background:var(--card);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:24px;padding:clamp(18px,2.4vw,30px);box-shadow:0 20px 50px rgba(0,0,0,.45)}
 .meta{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
 .lobby{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,60px);align-items:center;max-width:1300px;margin:0 auto}
@@ -50,6 +50,11 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.1;overflow
 .float-r{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(14,22,48,.95);border:2px solid var(--gold);border-radius:999px;padding:12px 26px;font-weight:800;font-size:28px;z-index:40;pointer-events:none;animation:rfloat 1.7s ease forwards}
 @keyframes rfloat{0%{opacity:0;transform:translate(-50%,20px) scale(.9)}15%{opacity:1;transform:translate(-50%,0) scale(1.08)}80%{opacity:1;transform:translate(-50%,-30px)}100%{opacity:0;transform:translate(-50%,-55px)}}
 @media(max-width:900px){.lobby,.auc{grid-template-columns:minmax(0,1fr)}}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(640px circle at var(--mx,50%) var(--my,40%),rgba(227,192,110,.14),rgba(59,130,246,.06) 42%,transparent 72%)}
+section{position:relative;z-index:1}
+.card{transition:border-color .2s ease,box-shadow .2s ease}
+.card:hover{border-color:rgba(227,192,110,.42)}
+@media (prefers-reduced-motion:reduce){body::before{display:none}}
 </style>
 </head>
 <body>
@@ -69,6 +74,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.1;overflow
 <script src="/players.js"></script>
 <script src="/qr.js"></script>
 <script>
+document.addEventListener('pointermove',e=>{document.body.style.setProperty('--mx',e.clientX+'px');document.body.style.setProperty('--my',e.clientY+'px')},{passive:true});
 {
 const $=id=>document.getElementById(id);
 const fmt=l=>l>=100?'₹'+(+(l/100).toFixed(2))+' Cr':'₹'+l+' L';

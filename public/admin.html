@@ -8,9 +8,9 @@
 <link rel="icon" href="/icon-64.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#070c1f;--card:#0e1630;--card2:#141e3e;--line:rgba(255,255,255,.08);--ink:#f3f5fb;--mute:#8b93b0;--gold:#e3c06e;--ok:#5fd3a0;--bad:#ff7070}
+:root{color-scheme:dark;--bg:#070c1f;--card:rgba(14,22,48,.78);--card2:rgba(20,30,62,.86);--line:rgba(227,192,110,.20);--ink:#f3f5fb;--mute:#9aa4c4;--gold:#e3c06e;--ok:#5fd3a0;--bad:#ff7070}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;padding:20px 16px 40px;max-width:920px;margin:0 auto}
+body{margin:0;background:radial-gradient(circle at 18% 12%,rgba(227,192,110,.15),transparent 42%),radial-gradient(circle at 82% 85%,rgba(59,130,246,.16),transparent 45%),var(--bg);background-attachment:fixed;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;padding:20px 16px 40px;max-width:920px;margin:0 auto}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap}
 .hd h1{margin:0;font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
 .hd img{width:32px;height:32px;border-radius:8px}
@@ -34,6 +34,11 @@ button{min-height:46px;padding:0 18px;border:0;border-radius:12px;font-weight:70
 .ghost{background:var(--card2);color:var(--mute);border:1px solid var(--line)}
 .err{color:var(--bad);font-size:13.5px;min-height:20px;margin-top:8px}
 .hide{display:none!important}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(560px circle at var(--mx,50%) var(--my,35%),rgba(227,192,110,.14),rgba(59,130,246,.06) 42%,transparent 72%)}
+#vAuth,#vDash{position:relative;z-index:1}
+.card,.stat{backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);transition:border-color .2s ease,box-shadow .2s ease}
+.card:hover,.stat:hover{border-color:rgba(227,192,110,.42);box-shadow:0 16px 40px rgba(0,0,0,.45)}
+@media (prefers-reduced-motion:reduce){body::before{display:none}}
 </style>
 </head>
 <body>
@@ -76,6 +81,7 @@ button{min-height:46px;padding:0 18px;border:0;border-radius:12px;font-weight:70
 </div>
 
 <script>
+document.addEventListener('pointermove',e=>{document.body.style.setProperty('--mx',e.clientX+'px');document.body.style.setProperty('--my',e.clientY+'px')},{passive:true});
 {
 const $=id=>document.getElementById(id);
 const urlKey=new URLSearchParams(location.search).get('key');

@@ -14,10 +14,11 @@
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* One screen per moment. Midnight, white, one gold accent. */
-:root{color-scheme:dark;--bg:#070c1f;--card:#0e1630;--card2:#141e3e;--line:rgba(255,255,255,.08);--ink:#f3f5fb;--mute:#8b93b0;--gold:#e3c06e;--ok:#5fd3a0;--bad:#ff7070;--tc:#e3c06e}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,sans-serif}
+/* Spatial UI matched to logo: Midnight Navy + Royal Gold glassmorphism */
+:root{color-scheme:dark;--bg:#070c1f;--card:rgba(14,22,48,.78);--card2:rgba(20,30,62,.86);--line:rgba(227,192,110,.20);--ink:#f3f5fb;--mute:#9aa4c4;--gold:#e3c06e;--pri:#e3c06e;--pri-grad:linear-gradient(135deg,#c99a3a 0%,#e3c06e 52%,#f7df9c 100%);--ok:#5fd3a0;--bad:#ff7070;--tc:#e3c06e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;scrollbar-width:none}
+*::-webkit-scrollbar{display:none}
+html,body{margin:0;background:radial-gradient(circle at 15% 12%,rgba(227,192,110,.15),transparent 42%),radial-gradient(circle at 85% 82%,rgba(59,130,246,.16),transparent 46%),var(--bg);background-attachment:fixed;color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,sans-serif}
 body{padding:max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));min-height:100vh;max-width:560px;margin:0 auto}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:0 16px;font-weight:600;background:var(--card2);touch-action:manipulation}
@@ -38,8 +39,8 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 
 .center{min-height:80vh;display:grid;place-items:center;text-align:center}
 .logo{width:128px;height:128px;border-radius:26px;display:block;margin:0 auto 18px}
-.card{background:var(--card);border-radius:20px;padding:18px}
-.big{width:100%;min-height:58px;margin-top:14px;border-radius:16px;background:var(--gold);color:#1b1404;font-size:18px;font-weight:800}
+.card{background:var(--card);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:0 18px 46px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.05)}
+.big{width:100%;min-height:58px;margin-top:14px;border-radius:18px;background:var(--pri-grad);color:#1b1404;font-size:18px;font-weight:800;box-shadow:0 10px 26px rgba(227,192,110,.22)}
 .ghost{background:none;border:1px solid var(--line);color:var(--mute)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .meta{font-size:12.5px;letter-spacing:.05em;color:var(--mute);text-transform:uppercase;font-weight:700}
@@ -80,7 +81,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .say{margin-top:6px;font-size:14px;color:var(--gold);font-weight:600;min-height:20px}
 .tbar{height:3px;background:var(--line);border-radius:3px;margin-top:12px;overflow:hidden}.tbar i{display:block;height:100%;background:var(--gold);transform-origin:left}
 .tbar.hot i{background:var(--bad)}
-.bid{width:100%;min-height:66px;margin-top:16px;border-radius:18px;background:var(--gold);color:#1b1404;font-size:21px;font-weight:800}
+.bid{width:100%;min-height:66px;margin-top:16px;border-radius:20px;background:var(--pri-grad);color:#1b1404;font-size:21px;font-weight:800;box-shadow:0 12px 30px rgba(227,192,110,.28)}
 .jumps{display:flex;gap:8px;margin-top:10px;overflow-x:auto;padding-bottom:2px}
 .jumps button{flex:1 0 auto;min-height:44px;padding:0 12px;font-size:14px;border-radius:12px;background:var(--card)}
 .cust{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
@@ -173,6 +174,14 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .reacts button{min-height:38px;padding:0 14px;font-size:18px;border-radius:999px;background:var(--card)}
 .float-r{position:fixed;left:50%;bottom:24%;transform:translateX(-50%);background:rgba(14,22,48,.94);border:1px solid var(--gold);border-radius:999px;padding:8px 16px;font-weight:700;font-size:16px;z-index:58;pointer-events:none;animation:rfloat 1.6s ease forwards}
 @keyframes rfloat{0%{opacity:0;transform:translate(-50%,16px) scale(.9)}15%{opacity:1;transform:translate(-50%,0) scale(1.06)}80%{opacity:1;transform:translate(-50%,-24px)}100%{opacity:0;transform:translate(-50%,-44px)}}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:var(--mo,0);background:radial-gradient(640px circle at var(--mx,50%) var(--my,35%),rgba(227,192,110,.10),rgba(59,130,246,.05) 45%,transparent 72%);transition:opacity .35s ease}
+section,.bar{position:relative;z-index:1}
+.card{background-image:radial-gradient(340px circle at var(--cx,-999px) var(--cy,-999px),rgba(227,192,110,.09),transparent 65%);transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+.card:hover{border-color:rgba(227,192,110,.42);box-shadow:0 22px 54px rgba(0,0,0,.52),0 0 28px rgba(227,192,110,.09),inset 0 1px 0 rgba(255,255,255,.08)}
+.chip{min-height:34px;padding:0 12px;font-size:13px;border-radius:999px;border:1px solid var(--line);background:var(--card2);transition:all .16s ease}
+.chip:hover:not(:disabled){border-color:rgba(227,192,110,.45)}
+.chip.sel{background:var(--pri-grad);color:#1b1404;border-color:transparent;font-weight:800;box-shadow:0 8px 22px rgba(227,192,110,.32);transform:scale(1.03)}
+@media (hover:none),(prefers-reduced-motion:reduce){body::before{display:none}}
 </style>
 </head>
 <body>
@@ -227,6 +236,10 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 
 <section id="vAuc" class="hide">
  <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="aName"></span></span><button class="ed" id="bPause" aria-label="Pause auction">⏸</button><button class="ed" id="bBgm" aria-label="Toggle music">🎵</button><button class="ed" id="bMute" aria-label="Toggle sound">🔊</button><span class="purse" id="aPurse"></span></div>
+ <div class="card hide" id="pauseBar" style="margin-bottom:12px;padding:12px 14px;border-color:rgba(227,192,110,.55);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+  <div><b id="ovT" style="color:var(--gold)">Paused</b> <span class="mute small" id="ovM"></span></div>
+  <div id="ovB" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+ </div>
  <div class="card">
   <div class="meta" id="pMeta"></div>
   <h1 class="pname" id="pName"></h1>
@@ -316,6 +329,8 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 <script src="/players.js"></script>
 <script src="/qr.js"></script>
 <script>
+document.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;document.body.style.setProperty('--mo','1');document.body.style.setProperty('--mx',e.clientX+'px');document.body.style.setProperty('--my',e.clientY+'px');const c=e.target.closest&&e.target.closest('.card');if(c){const r=c.getBoundingClientRect();c.style.setProperty('--cx',(e.clientX-r.left)+'px');c.style.setProperty('--cy',(e.clientY-r.top)+'px')}},{passive:true});
+document.addEventListener('pointerleave',()=>document.body.style.setProperty('--mo','0'));
 {
 const $=id=>document.getElementById(id);
 const fmt=l=>l>=100?'₹'+(+(l/100).toFixed(2))+' Cr':'₹'+l+' L';
@@ -417,10 +432,13 @@ function render(){if(!S)return;
  if(S.phase==='done')return renderDone()}
 
 const IPL_TEAMS=['Mumbai Indians','Chennai Super Kings','Royal Challengers','Kolkata Knight Riders','Sunrisers Hyderabad','Rajasthan Royals','Delhi Capitals','Punjab Kings','Gujarat Titans','Lucknow Super Giants'];
-{const q=$('jQuick');IPL_TEAMS.forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.style.cssText='min-height:34px;padding:0 12px;font-size:13px;border-radius:999px';b.onclick=()=>{$('jName').value=n;$('jName').focus()};q.append(b)})}
+function syncQuickSel(){const v=$('jName').value.trim().toLowerCase();[...$('jQuick').children].forEach(b=>b.classList.toggle('sel',!b.disabled&&b.textContent.toLowerCase()===v))}
+{const q=$('jQuick');IPL_TEAMS.forEach(n=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=n;b.onclick=()=>{$('jName').value=n;syncQuickSel();$('jName').focus()};q.append(b)})}
+$('jName').addEventListener('input',syncQuickSel);
 function renderJoin(){show('vJoin');txt('jRoom',ROOM);const live=S.teams.filter(t=>!t.gone),n=live.length,maxT=S.cfg.teams||10;
  const taken=new Set(live.map(t=>t.n.toLowerCase()));
  [...$('jQuick').children].forEach(b=>{const used=taken.has(b.textContent.toLowerCase());b.disabled=used;b.style.textDecoration=used?'line-through':'';b.title=used?'Already taken':''});
+ syncQuickSel();
  $('jGo').disabled=n>=maxT;if(n>=maxT)txt('jStatus',`This room is full (${maxT} teams).`)}
 $('jGo').onclick=()=>{const n=$('jName').value.trim();if(!n){$('jName').focus();txt('jStatus','Type a team name first.');return}txt('jStatus','Joining…');send({t:'join',n})};
 $('jName').addEventListener('keydown',e=>{if(e.key==='Enter')$('jGo').click()});
@@ -503,15 +521,13 @@ function renderAuc(){show('vAuc');const c=S.cur,k=myT(),player=k>=0;
  $('hostOpen').classList.toggle('hide',!ME.admin);if(!ME.admin)$('hostSheet').classList.add('hide');
  if(ME.admin){$('hPause').textContent=S.pause.admin?'Resume':'Pause';$('hUndo').disabled=c.done||!c.h;$('hSold').disabled=c.done||c.lead==null;$('hUnsold').disabled=c.done;if(document.activeElement!==$('hT'))$('hT').value=String(S.cfg.t)}
  overlay();flashCheck();toastCheck();reactCheck();rtmCheck();tickClock();renderChat();if(!$('sheet').classList.contains('hide')&&sheetFn)sheetFn()}
-function overlay(){const o=$('over'),B=$('ovB');B.innerHTML='';
+function overlay(){const o=$('pauseBar'),B=$('ovB');B.innerHTML='';$('over').classList.add('hide');
  if(S.phase!=='auction'||running()){o.classList.add('hide');return}
  o.classList.remove('hide');
- if(S.pause.away.length){const names=S.pause.away.map(T);txt('ovT','Paused');txt('ovM',`Waiting for ${names.join(', ')} to come back.`+(ME.admin?'':' The host can remove them and carry on.'));
-  if(ME.admin)S.pause.away.forEach(k=>{const b=document.createElement('button');b.className='big';b.textContent=`Remove ${T(k)} and continue`;b.onclick=()=>{b.disabled=true;send({t:'host',k:'kick',team:k})};B.append(b);
-   const n=document.createElement('p');n.className='mute small';n.textContent=`Their ${S.teams[k].sq.length} players go back into the auction.`;B.append(n)});
-  if(ME.admin&&S.pause.admin){}}
- else{txt('ovT','Paused');txt('ovM',S.pause.by?`Paused by ${S.pause.by}.`:(ME.admin?'':'The auction is paused.'))}
- if((ME.admin||myT()>=0)&&S.pause.admin){const b=document.createElement('button');b.className=S.pause.away.length?'ghost':'big';b.textContent='Resume';b.onclick=()=>send({t:'pause',on:false});B.append(b)}}
+ if(S.pause.away.length){const names=S.pause.away.map(T);txt('ovT','Paused');txt('ovM',`Waiting for ${names.join(', ')} to come back.`);
+  if(ME.admin)S.pause.away.forEach(k=>{const b=document.createElement('button');b.className='ghost';b.style.cssText='min-height:36px;padding:0 12px;font-size:13px';b.textContent=`Remove ${T(k)}`;b.onclick=()=>{b.disabled=true;send({t:'host',k:'kick',team:k})};B.append(b)})}
+ else{txt('ovT','Paused');txt('ovM',S.pause.by?`by ${S.pause.by}`:'')}
+ if((ME.admin||myT()>=0)&&S.pause.admin){const b=document.createElement('button');b.style.cssText='min-height:36px;padding:0 14px;font-size:13px;background:var(--pri-grad);color:#1b1404;font-weight:800';b.textContent='Resume';b.onclick=()=>send({t:'pause',on:false});B.append(b)}}
 function flashCheck(){const f=S.flash;if(!f||f.id===lastFlash)return;lastFlash=f.id;if(Date.now()-got>2500)return;
  sfx(f.sold?'sold':'unsold');
  const el=$('flash'),k=myT();el.className='flash '+(f.sold?'sold':'un');
