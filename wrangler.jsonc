@@ -12,6 +12,5 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Hub"] }
-  ],
-  "vars": { "ADMIN_KEY": "ipl-admin-2026" }
+  ]
 }
