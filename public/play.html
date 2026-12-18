@@ -280,10 +280,11 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 </div></section>
 
 <section id="vDone" class="hide">
- <img class="logo" src="/logo.jpg" alt="IPL Mega Auction" style="width:96px;height:96px;margin-top:8px">
- <div class="card champ"><div class="meta">Champion</div><h2 id="champ" style="font-size:28px;margin-top:4px"></h2><div id="champSub" style="font-size:14px;font-weight:600"></div><p id="champWhy" style="margin:8px 0 0;font-size:13.5px;line-height:1.4;color:#2b2006"></p></div>
+ <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span>Final Results</span></span><a class="ed" href="/" style="text-decoration:none;display:grid;place-items:center">Home</a></div>
+ <div class="card champ"><div class="meta">Champion</div><h2 id="champ" style="font-size:28px;margin-top:4px"></h2><div id="champSub" style="font-size:14px;font-weight:600"></div><div id="champOpp" style="font-size:13px;font-weight:700;margin-top:4px;color:#3a2b08"></div><p id="champWhy" style="margin:8px 0 0;font-size:13.5px;line-height:1.4;color:#2b2006"></p></div>
  <button class="big" id="shareChamp" style="margin-top:12px">Share Champion Card (PNG)</button>
  <div class="row2" style="margin-top:10px"><button class="ghost" id="bSim" style="border-color:rgba(95,211,160,.45);color:var(--ok)">Simulate Final (#1 vs #2)</button><button class="ghost" id="copyRes">Copy Results</button></div>
+ <button class="ghost" id="doneTeams" style="width:100%;margin-top:8px">View all teams' full squads &amp; prices</button>
  <div class="card sect hide" id="awCard"><div class="meta">Auction Awards</div><div id="awBody" class="small" style="margin-top:6px;display:grid;gap:4px"></div></div>
  <div class="card sect hide" id="simCard"><div class="meta" style="color:var(--ok)">T20 Final Result</div><h3 id="simWin" style="margin:4px 0"></h3><div id="simScores" class="small" style="color:var(--gold);font-weight:600"></div><div id="simPotm" class="small" style="margin-top:4px"></div><p id="simSum" class="mute small" style="margin:6px 0 0"></p></div>
  <div class="card sect"><div class="meta" style="margin-bottom:4px">Standings</div><div id="stand"></div></div>
@@ -689,6 +690,8 @@ function sortable(list,onDrop){let d=null;
 /* ---------- results ---------- */
 function renderDone(){show('vDone');$('over').classList.add('hide');const r=S.res;if(!r)return;const top=r.order[0];
  txt('champ',T(top));txt('champSub',`Strongest Playing XI · ${r.score[top]}`+(r.ai?' · AI Form Rated':''));
+ const opps=r.order.slice(1).map((k,idx)=>`#${idx+2} ${T(k)} (${r.score[k]})`).join(' · ');
+ txt('champOpp',opps?`Opponents: ${opps}`:'');
  txt('champWhy',r.aiPending?'Analyzing recent IPL, international & domestic form…':(r.reason||''));
  const box=$('stand');box.innerHTML='';
  const sim=r.sim,canSim=r.order.length>=2&&!sim;
@@ -716,9 +719,13 @@ function renderDone(){show('vDone');$('over').classList.add('hide');const r=S.re
   }
   const ol=document.createElement('ol');ol.className='ll';t.xi.forEach((pi,j)=>{const p=P[pi],l=li(`${j+1}. ${p.n}`,p.r,String(p.rt));[['C',t.cap],['VC',t.vc],['WK',t.wk]].forEach(([lab,v])=>{if(v===pi){const b=document.createElement('span');b.className='tg';b.textContent=lab;l.firstChild.append(b)}});ol.append(l)});
   if(!t.xi.length)ol.append(li('No XI','',''));if(t.auto){const n2=document.createElement('p');n2.className='mute small';n2.textContent='XI picked automatically';d.append(n2)}
-  d.append(ol);box.append(d)});
+  d.append(ol);
+  const xiSet=new Set(t.xi||[]),bench=(t.sq||[]).filter(x=>!xiSet.has(x.i));
+  if(bench.length){const btitle=document.createElement('p');btitle.className='mute small';btitle.style.margin='8px 0 4px';btitle.textContent=`Bench (${bench.length})`;d.append(btitle);const bol=document.createElement('ol');bol.className='ll';bench.forEach(x=>{const p=P[x.i];bol.append(li(p.n,p.r,fmt(x.pr)))});d.append(bol)}
+  box.append(d)});
  $('hAgain').classList.toggle('hide',!ME.admin)}
 $('hAgain').onclick=()=>send({t:'host',k:'again'});
+$('doneTeams').onclick=()=>$('openTeams').onclick();
 $('bSim').onclick=()=>send({t:'sim'});
 $('copyRes').onclick=async()=>{
  if(!S||!S.res)return;
@@ -734,23 +741,33 @@ $('copyRes').onclick=async()=>{
 };
 $('shareChamp').onclick=async()=>{
  if(!S||!S.res)return;
- const top=S.res.order[0],t=S.teams[top],sc=S.res.score[top];
- const cv=document.createElement('canvas');cv.width=1080;cv.height=1350;
+ const r=S.res,top=r.order[0],t=S.teams[top],sc=r.score[top];
+ const cv=document.createElement('canvas');cv.width=1080;cv.height=1520;
  const ctx=cv.getContext('2d');
- ctx.fillStyle='#070c1f';ctx.fillRect(0,0,1080,1350);
- ctx.fillStyle='#e3c06e';ctx.font='800 32px Inter,sans-serif';ctx.fillText('IPL MEGA AUCTION · CHAMPION',70,95);
- ctx.fillStyle='#f3f5fb';ctx.font='800 66px Inter,sans-serif';ctx.fillText(t.n,70,175);
- ctx.fillStyle='#5fd3a0';ctx.font='700 34px Inter,sans-serif';ctx.fillText(`Strongest Playing XI · ${sc} pts`,70,232);
- ctx.fillStyle='#0e1630';ctx.fillRect(60,275,960,940);
+ ctx.fillStyle='#070c1f';ctx.fillRect(0,0,1080,1520);
+ ctx.fillStyle='#e3c06e';ctx.font='800 30px Inter,sans-serif';ctx.fillText('IPL MEGA AUCTION · CHAMPION',70,85);
+ ctx.fillStyle='#f3f5fb';ctx.font='800 62px Inter,sans-serif';ctx.fillText(t.n,70,160);
+ ctx.fillStyle='#5fd3a0';ctx.font='700 32px Inter,sans-serif';ctx.fillText(`Strongest Playing XI · ${sc} pts`,70,214);
+ const opps=r.order.slice(1,4).map((k,idx)=>`#${idx+2} ${T(k)} (${r.score[k]})`).join('  ·  ');
+ if(opps){ctx.fillStyle='#8b93b0';ctx.font='600 24px Inter,sans-serif';ctx.fillText('vs '+opps,70,256)}
+ ctx.fillStyle='#0e1630';ctx.fillRect(60,285,960,840);
  (t.xi||[]).forEach((pi,j)=>{
-  const p=P[pi],y=340+j*82;
-  ctx.fillStyle='#8b93b0';ctx.font='700 28px Inter,sans-serif';ctx.fillText(String(j+1).padStart(2,'0'),95,y);
-  ctx.fillStyle='#f3f5fb';ctx.font='700 32px Inter,sans-serif';ctx.fillText(p.n,160,y);
-  ctx.fillStyle='#e3c06e';ctx.font='700 26px Inter,sans-serif';
+  const p=P[pi],y=342+j*74;
+  ctx.fillStyle='#8b93b0';ctx.font='700 26px Inter,sans-serif';ctx.fillText(String(j+1).padStart(2,'0'),95,y);
+  ctx.fillStyle='#f3f5fb';ctx.font='700 30px Inter,sans-serif';ctx.fillText(p.n,160,y);
+  ctx.fillStyle='#e3c06e';ctx.font='700 24px Inter,sans-serif';
   const tags=[];if(t.cap===pi)tags.push('C');if(t.vc===pi)tags.push('VC');if(t.wk===pi)tags.push('WK');
   ctx.fillText((tags.length?tags.join('/')+' · ':'')+p.r,780,y);
  });
- ctx.fillStyle='#8b93b0';ctx.font='600 26px Inter,sans-serif';ctx.fillText('Play free: '+location.origin,70,1285);
+ let ry=1175;
+ if(r.reason){
+  ctx.fillStyle='#e3c06e';ctx.font='700 24px Inter,sans-serif';ctx.fillText('WHY THEY WON',70,ry);ry+=34;
+  ctx.fillStyle='#f3f5fb';ctx.font='500 24px Inter,sans-serif';
+  const words=r.reason.split(' ');let line='';
+  for(const w of words){const test=line?line+' '+w:w;if(ctx.measureText(test).width>940){ctx.fillText(line,70,ry);ry+=32;line=w;if(ry>1410)break}else line=test}
+  if(line&&ry<=1410)ctx.fillText(line,70,ry);
+ }
+ ctx.fillStyle='#8b93b0';ctx.font='600 24px Inter,sans-serif';ctx.fillText('Play free: '+location.origin,70,1475);
  cv.toBlob(async blob=>{
   if(!blob)return;
   const file=new File([blob],'ipl-champion-xi.png',{type:'image/png'});
