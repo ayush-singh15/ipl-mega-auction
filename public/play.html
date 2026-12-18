@@ -334,7 +334,9 @@ function render(){if(!S)return;
 
 const IPL_TEAMS=['Mumbai Indians','Chennai Super Kings','Royal Challengers','Kolkata Knight Riders','Sunrisers Hyderabad','Rajasthan Royals','Delhi Capitals','Punjab Kings','Gujarat Titans','Lucknow Super Giants'];
 {const q=$('jQuick');IPL_TEAMS.forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.style.cssText='min-height:34px;padding:0 12px;font-size:13px;border-radius:999px';b.onclick=()=>{$('jName').value=n;$('jName').focus()};q.append(b)})}
-function renderJoin(){show('vJoin');txt('jRoom',ROOM);const n=S.teams.filter(t=>!t.gone).length,maxT=S.cfg.teams||10;
+function renderJoin(){show('vJoin');txt('jRoom',ROOM);const live=S.teams.filter(t=>!t.gone),n=live.length,maxT=S.cfg.teams||10;
+ const taken=new Set(live.map(t=>t.n.toLowerCase()));
+ [...$('jQuick').children].forEach(b=>{const used=taken.has(b.textContent.toLowerCase());b.disabled=used;b.style.textDecoration=used?'line-through':'';b.title=used?'Already taken':''});
  $('jGo').disabled=n>=maxT;if(n>=maxT)txt('jStatus',`This room is full (${maxT} teams).`)}
 $('jGo').onclick=()=>{const n=$('jName').value.trim();if(!n){$('jName').focus();txt('jStatus','Type a team name first.');return}txt('jStatus','Joining…');send({t:'join',n})};
 $('jName').addEventListener('keydown',e=>{if(e.key==='Enter')$('jGo').click()});
