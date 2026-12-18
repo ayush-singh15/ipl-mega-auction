@@ -17,11 +17,11 @@ const rid = () => crypto.getRandomValues(new Uint32Array(2)).join("").slice(0, 1
 export function newGame() {
   return {
     phase: "lobby", admin: null, players: {}, teams: [],
-    cfg: { purse: 12000, max: 11, os: 99, t: 10, teams: 10, pools: { A: true, L: true, R: true }, order: "shuffle" },
+    cfg: { purse: 12000, max: 11, os: 99, t: 10, teams: 10, rtm: 1, pools: { A: true, L: true, R: true }, order: "shuffle" },
     q: [], pos: 0, round: 1, unsold: [], cur: null,
     pause: { admin: false, away: [] },
     flash: null, flashSeq: 0, lastBid: null, bidSeq: 0, lotSeq: 0,
-    nextAt: null, autoAt: null, botAt: null, say: "", res: null, chat: [], chatSeq: 0,
+    nextAt: null, autoAt: null, botAt: null, say: "", res: null, chat: [], chatSeq: 0, log: [], react: null, reactSeq: 0,
   };
 }
 
@@ -98,6 +98,7 @@ export class Engine {
     g.cfg.max = pick(c.max, [5, 8, 11, 15, 18, 25], g.cfg.max);
     g.cfg.os = pick(c.os, [4, 6, 8, 99], g.cfg.os);
     g.cfg.t = pick(c.t, [0, 5, 10, 15, 20, 30], g.cfg.t);
+    g.cfg.rtm = pick(c.rtm, [0, 1, 2], g.cfg.rtm ?? 1);
     g.cfg.teams = pick(c.teams, [2, 3, 4, 5, 6, 7, 8, 9, 10], g.cfg.teams || MAXT);
     while (this.live().length > g.cfg.teams) {
       let bi = -1;
@@ -152,8 +153,8 @@ export class Engine {
     else if (g.cfg.order === "star") q.sort((a, b) => P[b].rt - P[a].rt || a - b);
     else q.sort((a, b) => ORD.indexOf(P[a].r) - ORD.indexOf(P[b].r) || P[b].rt - P[a].rt);
     g.teams = g.teams.filter((t) => !t.gone);
-    g.teams.forEach((t, k) => { Object.assign(t, { purse: g.cfg.purse, sq: [], xi: [], cap: null, vc: null, wk: null, lk: false }); if (!t.bot && g.players[t.owner]) g.players[t.owner].team = k; });
-    Object.assign(g, { phase: "auction", q, pos: 0, round: 1, unsold: [], cur: null, pause: { admin: false, away: [] }, flash: null, lastBid: null, nextAt: null, autoAt: null, botAt: null, say: "", res: null });
+    g.teams.forEach((t, k) => { Object.assign(t, { purse: g.cfg.purse, rtm: g.cfg.rtm ?? 0, sq: [], xi: [], cap: null, vc: null, wk: null, lk: false }); if (!t.bot && g.players[t.owner]) g.players[t.owner].team = k; });
+    Object.assign(g, { phase: "auction", q, pos: 0, round: 1, unsold: [], cur: null, pause: { admin: false, away: [] }, flash: null, lastBid: null, nextAt: null, autoAt: null, botAt: null, say: "", res: null, log: [], react: null });
     this.present();
   }
   fillBots(pid) {
@@ -186,6 +187,36 @@ export class Engine {
     if (!g.chat) g.chat = [];
     g.chat.push({ id: ++g.chatSeq || (g.chat.length + 1), n: t ? t.n : "Spectator", c: t ? t.c : "#8b93b0", text: txt });
     if (g.chat.length > 30) g.chat.splice(0, g.chat.length - 30);
+  }
+  react(pid, em) {
+    const g = this.g;
+    if (!["🔥", "💸", "💀", "🔨"].includes(em)) return;
+    const k = this.teamOf(pid);
+    const t = k >= 0 ? g.teams[k] : null;
+    g.react = { id: ++g.reactSeq || 1, em, n: t ? t.n : "Fan", c: t ? t.c : "#e3c06e" };
+  }
+  rtmTarget(pi) {
+    const g = this.g, tag = P[pi]?.T;
+    if (!tag || !(g.cfg.rtm > 0)) return -1;
+    const map = { MI: "mumbai", CSK: "chennai", RCB: "royal challengers", KKR: "kolkata", SRH: "sunrisers", RR: "rajasthan", DC: "delhi", PBKS: "punjab", GT: "gujarat", LSG: "lucknow" };
+    const key = map[tag] || tag.toLowerCase();
+    return this.live().find((k) => {
+      const t = g.teams[k];
+      return !t.bot && (t.rtm || 0) > 0 && (t.n.toLowerCase().includes(key) || t.n.toUpperCase() === tag);
+    }) ?? -1;
+  }
+  rtmReply(pid, use) {
+    const g = this.g, c = g.cur, k = this.teamOf(pid);
+    if (g.phase !== "auction" || !c || !c.rtm || c.rtm.k !== k) return;
+    if (use && g.teams[k].rtm > 0 && this.room(k) && g.teams[k].purse >= c.bid) {
+      g.teams[k].rtm--;
+      c.lead = k;
+      c.rtm = null;
+      this.finalizeSale(`${g.teams[k].n} used RTM!`);
+    } else {
+      c.rtm = null;
+      this.finalizeSale();
+    }
   }
 
   /* ---------- auction ---------- */
@@ -302,18 +333,35 @@ export class Engine {
   hammer() {
     const g = this.g, c = g.cur;
     if (!c || c.done) return;
-    c.done = true; c.endAt = null; c.rem = null; g.autoAt = null;
-    const p = P[c.i];
+    c.endAt = null; c.rem = null; g.autoAt = null; g.botAt = null;
+    if (c.lead != null && !g.teams[c.lead].gone) {
+      const rk = this.rtmTarget(c.i);
+      if (rk >= 0 && rk !== c.lead && this.room(rk) && g.teams[rk].purse >= c.bid && !c.rtm) {
+        c.rtm = { k: rk, endAt: this.now + 6000 };
+        g.say = `RTM chance for ${g.teams[rk].n}!`;
+        return;
+      }
+    }
+    this.finalizeSale();
+  }
+  finalizeSale(note) {
+    const g = this.g, c = g.cur;
+    if (!c || c.done) return;
+    c.done = true; c.endAt = null; c.rem = null; c.rtm = null; g.autoAt = null; g.botAt = null;
+    if (!g.log) g.log = [];
     if (c.lead != null && !g.teams[c.lead].gone) {
       const t = g.teams[c.lead];
       t.purse -= c.bid; t.sq.push({ i: c.i, pr: c.bid });
       g.flash = { id: ++g.flashSeq, sold: true, i: c.i, k: c.lead, pr: c.bid };
-      g.say = `Sold to ${t.n} · ${fmt(c.bid)}`;
+      g.log.unshift({ i: c.i, sold: true, k: c.lead, pr: c.bid });
+      g.say = note || `Sold to ${t.n} · ${fmt(c.bid)}`;
     } else {
       g.unsold.push(c.i);
       g.flash = { id: ++g.flashSeq, sold: false, i: c.i };
+      g.log.unshift({ i: c.i, sold: false });
       g.say = "Unsold";
     }
+    if (g.log.length > 120) g.log.length = 120;
     g.pos++;
     g.nextAt = this.now + GAP_MS;
   }
@@ -442,6 +490,10 @@ export class Engine {
     if (g.phase !== "auction" || !g.cur) return;
     const c = g.cur;
     if (!c.done && this.running()) {
+      if (c.rtm) {
+        if (now >= c.rtm.endAt) { c.rtm = null; this.finalizeSale(); }
+        return;
+      }
       if (g.botAt != null && now >= g.botAt) this.runBot();
       if (!c.done && ((c.endAt != null && now >= c.endAt) || (g.autoAt != null && now >= g.autoAt))) this.hammer();
     }
@@ -451,7 +503,10 @@ export class Engine {
     const g = this.g, t = [];
     for (const [pid, p] of Object.entries(g.players)) if (p.awayAt != null && !p.awayDone && !this.io.online(pid)) t.push(p.awayAt + AWAY_MS);
     if (g.phase === "auction" && g.cur && this.running()) {
-      if (!g.cur.done) { if (g.cur.endAt != null) t.push(g.cur.endAt); if (g.autoAt != null) t.push(g.autoAt); if (g.botAt != null) t.push(g.botAt); }
+      if (!g.cur.done) {
+        if (g.cur.rtm) t.push(g.cur.rtm.endAt);
+        else { if (g.cur.endAt != null) t.push(g.cur.endAt); if (g.autoAt != null) t.push(g.autoAt); if (g.botAt != null) t.push(g.botAt); }
+      }
       else if (g.nextAt != null) t.push(g.nextAt);
     }
     return t.length ? Math.min(...t) : null;
@@ -461,14 +516,14 @@ export class Engine {
   view() {
     const g = this.g, now = this.now, c = g.cur;
     const v = {
-      phase: g.phase, cfg: g.cfg, say: g.say, flash: g.flash, lastBid: g.lastBid, res: g.res, chat: g.chat || [],
+      phase: g.phase, cfg: g.cfg, say: g.say, flash: g.flash, lastBid: g.lastBid, res: g.res, chat: g.chat || [], log: g.log || [], react: g.react || null,
       admin: g.players[g.admin]?.uid || null,
-      teams: g.teams.map((t) => ({ n: t.n, c: t.c, bot: !!t.bot, uid: g.players[t.owner]?.uid || null, on: !!t.bot || this.io.online(t.owner), purse: t.purse, sq: t.sq, xi: t.xi, cap: t.cap, vc: t.vc, wk: t.wk, lk: t.lk, gone: t.gone, auto: !!t.auto })),
+      teams: g.teams.map((t) => ({ n: t.n, c: t.c, bot: !!t.bot, rtm: t.rtm ?? 0, uid: g.players[t.owner]?.uid || null, on: !!t.bot || this.io.online(t.owner), purse: t.purse, sq: t.sq, xi: t.xi, cap: t.cap, vc: t.vc, wk: t.wk, lk: t.lk, gone: t.gone, auto: !!t.auto })),
       watchers: Object.keys(g.players).filter((pid) => this.teamOf(pid) < 0 && this.io.online(pid)).length,
       pause: { admin: g.pause.admin, away: g.pause.away.slice() },
       lots: { pos: g.pos, total: g.q.length, round: g.round, unsold: g.unsold.length },
     };
-    if (c) v.cur = { i: c.i, bid: c.bid, lead: c.lead, ps: c.ps, lot: c.lot, done: c.done, next: c.done ? c.bid : this.nextBid(), h: c.h.length, t: g.cfg.t, endIn: c.endAt != null ? Math.max(0, c.endAt - now) : null, rem: c.rem };
+    if (c) v.cur = { i: c.i, bid: c.bid, lead: c.lead, ps: c.ps, lot: c.lot, done: c.done, rtm: c.rtm ? { k: c.rtm.k, endIn: Math.max(0, c.rtm.endAt - now) } : null, next: c.done ? c.bid : this.nextBid(), h: c.h.length, t: g.cfg.t, endIn: c.endAt != null ? Math.max(0, c.endAt - now) : null, rem: c.rem };
     return v;
   }
 
@@ -481,6 +536,8 @@ export class Engine {
       case "bots": return this.fillBots(pid);
       case "clearbots": return this.clearBots(pid);
       case "chat": return this.chat(pid, m.text);
+      case "react": return this.react(pid, m.em);
+      case "rtm": return this.rtmReply(pid, !!m.use);
       case "start": return this.start(pid);
       case "bid": return this.bid(pid, m);
       case "pass": return this.pass(pid, m);

@@ -156,6 +156,10 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .chatmsg b{margin-right:6px}
 .chatf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .chatf button{background:var(--gold);color:#1b1404;min-height:46px}
+.reacts{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.reacts button{min-height:38px;padding:0 14px;font-size:18px;border-radius:999px;background:var(--card)}
+.float-r{position:fixed;left:50%;bottom:24%;transform:translateX(-50%);background:rgba(14,22,48,.94);border:1px solid var(--gold);border-radius:999px;padding:8px 16px;font-weight:700;font-size:16px;z-index:58;pointer-events:none;animation:rfloat 1.6s ease forwards}
+@keyframes rfloat{0%{opacity:0;transform:translate(-50%,16px) scale(.9)}15%{opacity:1;transform:translate(-50%,0) scale(1.06)}80%{opacity:1;transform:translate(-50%,-24px)}100%{opacity:0;transform:translate(-50%,-44px)}}
 </style>
 </head>
 <body>
@@ -191,7 +195,8 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
    <label>Squad size<select id="cMax"><option>5</option><option>8</option><option>11</option><option>15</option><option>18</option><option>25</option></select></label>
    <label>Overseas<select id="cOs"><option value="99">No limit</option><option>4</option><option>6</option><option>8</option></select></label>
    <label>Timer<select id="cT"><option value="0">Off</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select></label>
-   <label>Order<select id="cOrd"><option value="shuffle">Shuffle</option><option value="star">Marquee first</option><option value="sets">By role</option></select></label>
+   <label>RTM cards<select id="cRtm"><option value="0">Off</option><option value="1">1 per team</option><option value="2">2 per team</option></select></label>
+   <label style="grid-column:1/-1">Order<select id="cOrd"><option value="shuffle">Shuffle</option><option value="star">Marquee first</option><option value="sets">By role</option></select></label>
   </div>
   <div class="pools"><label><input type="checkbox" id="pR">Retained</label><label><input type="checkbox" id="pA">Auction list</label><label><input type="checkbox" id="pL">Legends</label></div>
  </div>
@@ -207,7 +212,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 </section>
 
 <section id="vAuc" class="hide">
- <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="aName"></span></span><span class="purse" id="aPurse"></span></div>
+ <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="aName"></span></span><button class="ed" id="bMute" aria-label="Toggle sound">🔊</button><span class="purse" id="aPurse"></span></div>
  <div class="card">
   <div class="meta" id="pMeta"></div>
   <h1 class="pname" id="pName"></h1>
@@ -226,7 +231,8 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
   <div class="status" id="status" aria-live="polite"></div>
  </div>
  <p class="mute small hide" id="watching" style="text-align:center;margin-top:14px">You're watching this auction.</p>
- <div class="links"><button id="openSquad">My squad</button><button id="openTeams">All teams</button><button id="openChat">Chat</button></div>
+ <div class="reacts" id="reactBar"><button data-e="🔥">🔥</button><button data-e="💸">💸</button><button data-e="💀">💀</button><button data-e="🔨">🔨</button></div>
+ <div class="links" style="grid-template-columns:repeat(4,1fr)"><button id="openSquad">My squad</button><button id="openTeams">Teams</button><button id="openLog">Log</button><button id="openChat">Chat</button></div>
  <button class="hostbtn hide" id="hostOpen">Host controls</button>
 </section>
 
@@ -261,6 +267,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 <section id="vDone" class="hide">
  <img class="logo" src="/logo.jpg" alt="IPL Mega Auction" style="width:96px;height:96px;margin-top:8px">
  <div class="card champ"><div class="meta">Champion</div><h2 id="champ" style="font-size:28px;margin-top:4px"></h2><div id="champSub" style="font-size:14px;font-weight:600"></div></div>
+ <button class="big" id="shareChamp" style="margin-top:12px">Share Champion Card (PNG)</button>
  <div class="card sect"><div class="meta" style="margin-bottom:4px">Standings</div><div id="stand"></div></div>
  <button class="big hide" id="hAgain">New auction with same teams</button>
  <a class="mute small" href="/" style="display:block;text-align:center;margin-top:16px">Start a different room</a>
@@ -280,6 +287,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
   <div class="hb"><button id="hUnsold">Unsold</button><button class="pri" id="hSold">Sold</button></div>
   <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
  </div></div></div>
+<div class="over hide" id="rtmBox"><div class="box"><div class="meta" style="color:var(--gold)">Right to Match</div><h2 id="rtmT" style="margin:6px 0"></h2><p class="mute" id="rtmM"></p><div class="row2" style="margin-top:14px"><button class="big" id="rtmYes" style="margin-top:0">Use RTM</button><button class="ghost" id="rtmNo">Decline</button></div></div></div>
 <div class="flash hide" id="flash"><div><b id="flB"></b><p id="flP"></p></div></div>
 <div class="toast" id="toast" aria-live="assertive"><i></i><b id="toT"></b><span id="toA"></span></div>
 <div class="net hide" id="net">Reconnecting…</div>
@@ -295,7 +303,24 @@ const ROOM=(location.pathname.match(/\/r\/([A-Z]{4})/)||[])[1]||'';
 const txt=(id,v)=>{$(id).textContent=v};
 const VIEWS=['vConn','vJoin','vLobby','vAuc','vPick','vOrder','vWaitXI','vDone'];
 function show(id){VIEWS.forEach(x=>$(x).classList.toggle('hide',x!==id))}
-let pid='',key='',ws=null,S=null,ME=null,got=0,lastFlash=null,lastBidSeen=null,statusAt=0,sending=false,wasLead=false,lastLot=null,lastBid=null,dragging=false,step='pick',sel=[],cap=null,vc=null,wk=null,sheetFn=null,retry=800,joined=false,seenChat=0;
+let pid='',key='',ws=null,S=null,ME=null,got=0,lastFlash=null,lastBidSeen=null,lastReact=null,lastTickSec=null,muted=false,statusAt=0,sending=false,wasLead=false,lastLot=null,lastBid=null,dragging=false,step='pick',sel=[],cap=null,vc=null,wk=null,sheetFn=null,retry=800,joined=false,seenChat=0;
+try{muted=localStorage.getItem('ipl-mute')==='1'}catch(e){}
+let actx=null;
+function sfx(type){
+ if(muted)return;
+ try{
+  if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();
+  if(actx.state==='suspended')actx.resume();
+  const o=actx.createOscillator(),g=actx.createGain(),now=actx.currentTime;
+  o.connect(g);g.connect(actx.destination);
+  if(type==='bid'){o.type='sine';o.frequency.setValueAtTime(520,now);o.frequency.exponentialRampToValueAtTime(780,now+.08);g.gain.setValueAtTime(.14,now);g.gain.exponentialRampToValueAtTime(.001,now+.12);o.start(now);o.stop(now+.12)}
+  else if(type==='tick'){o.type='triangle';o.frequency.setValueAtTime(950,now);g.gain.setValueAtTime(.08,now);g.gain.exponentialRampToValueAtTime(.001,now+.06);o.start(now);o.stop(now+.06)}
+  else if(type==='sold'){o.type='triangle';o.frequency.setValueAtTime(190,now);o.frequency.exponentialRampToValueAtTime(65,now+.18);g.gain.setValueAtTime(.32,now);g.gain.exponentialRampToValueAtTime(.001,now+.3);o.start(now);o.stop(now+.3)}
+  else if(type==='unsold'){o.type='sawtooth';o.frequency.setValueAtTime(240,now);o.frequency.exponentialRampToValueAtTime(120,now+.2);g.gain.setValueAtTime(.12,now);g.gain.exponentialRampToValueAtTime(.001,now+.22);o.start(now);o.stop(now+.22)}
+ }catch(e){}
+}
+$('bMute').textContent=muted?'🔇':'🔊';
+$('bMute').onclick=()=>{muted=!muted;$('bMute').textContent=muted?'🔇':'🔊';try{localStorage.setItem('ipl-mute',muted?'1':'0')}catch(e){}};
 try{pid=localStorage.getItem('ipl-pid')||'';if(!pid){pid=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('ipl-pid',pid)}key=localStorage.getItem('ipl-key-'+ROOM)||''}catch(e){pid=String(Math.random()).slice(2)+'x'+Date.now()}
 const T=k=>(S.teams[k]||{}).n||'?';
 const myT=()=>ME&&ME.team>=0?ME.team:-1;
@@ -322,11 +347,11 @@ function status(id,m,c,soft){const el=$(id);el.textContent=m||'';el.className='s
 /* ---------- render ---------- */
 let primed=false;
 function render(){if(!S)return;
- if(!primed){primed=true;lastFlash=S.flash?S.flash.id:0;lastBidSeen=S.lastBid?S.lastBid.id:0}
+ if(!primed){primed=true;lastFlash=S.flash?S.flash.id:0;lastBidSeen=S.lastBid?S.lastBid.id:0;lastReact=S.react?S.react.id:0}
  if(S.phase==='lobby'&&sel.length){sel=[];cap=vc=wk=null;step='pick';try{localStorage.removeItem('ipl-xi-'+ROOM+'-'+pid)}catch(e){}}
  const k=myT();document.documentElement.style.setProperty('--tc',k>=0?S.teams[k].c:'#e3c06e');
  if(k<0&&S.phase==='lobby')return renderJoin();
- if(S.phase!=='auction'){$('toast').classList.remove('show');$('over').classList.add('hide');$('hostSheet').classList.add('hide')}
+ if(S.phase!=='auction'){$('toast').classList.remove('show');$('over').classList.add('hide');$('hostSheet').classList.add('hide');$('rtmBox').classList.add('hide')}
  if(S.phase==='lobby')return renderLobby();
  if(S.phase==='auction')return renderAuc();
  if(S.phase==='pick')return renderPick();
@@ -355,8 +380,8 @@ function renderLobby(){show('vLobby');const t=me(),adm=ME.admin;
   if(adm&&k!==myT()){const x=document.createElement('button');x.textContent='Remove';x.className='ghost';x.onclick=()=>{if(t.bot||x.dataset.sure){send({t:'host',k:'kick',team:k})}else{x.dataset.sure=1;x.textContent='Sure?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Remove'},2500)}};li.append(x)}
   ul.append(li)});
  const c=S.cfg;$('lbSet').classList.toggle('hide',!adm);$('lbSum').classList.toggle('hide',adm);
- if(adm){const set=(id,v)=>{if(document.activeElement!==$(id))$(id).value=String(v)};set('cTeams',maxT);set('cPurse',c.purse);set('cMax',c.max);set('cOs',c.os);set('cT',c.t);set('cOrd',c.order);$('pA').checked=c.pools.A;$('pL').checked=c.pools.L;$('pR').checked=c.pools.R}
- else txt('lbSumT',`${maxT} teams · ${fmt(c.purse)} purse · ${c.max} players · ${c.os>=99?'no overseas limit':c.os+' overseas'} · ${c.t?c.t+' sec timer':'no timer'}`);
+ if(adm){const set=(id,v)=>{if(document.activeElement!==$(id))$(id).value=String(v)};set('cTeams',maxT);set('cPurse',c.purse);set('cMax',c.max);set('cOs',c.os);set('cT',c.t);set('cRtm',c.rtm??1);set('cOrd',c.order);$('pA').checked=c.pools.A;$('pL').checked=c.pools.L;$('pR').checked=c.pools.R}
+ else txt('lbSumT',`${maxT} teams · ${fmt(c.purse)} purse · ${c.max} players · ${c.os>=99?'no overseas limit':c.os+' overseas'} · ${c.t?c.t+' sec timer':'no timer'}${c.rtm?` · ${c.rtm} RTM`:''}`);
  const botsN=live.filter(x=>x.t.bot).length;
  $('lbBotRow').classList.toggle('hide',!adm);
  $('lbBots').disabled=live.length>=maxT;
@@ -365,7 +390,7 @@ function renderLobby(){show('vLobby');const t=me(),adm=ME.admin;
  $('lbStart').classList.toggle('hide',!adm);$('lbStart').disabled=live.length<2;
  renderChat();
  if(Date.now()-statusAt>3000)status('lbStatus',adm?(live.length<2?'Wait for online players or fill with AI bots to start.':''):'Waiting for the host to start.','',true)}
-['cTeams','cPurse','cMax','cOs','cT','cOrd','pA','pL','pR'].forEach(id=>$(id).addEventListener('change',()=>send({t:'cfg',cfg:{teams:+$('cTeams').value,purse:+$('cPurse').value,max:+$('cMax').value,os:+$('cOs').value,t:+$('cT').value,order:$('cOrd').value,pools:{A:$('pA').checked,L:$('pL').checked,R:$('pR').checked}}})));
+['cTeams','cPurse','cMax','cOs','cT','cRtm','cOrd','pA','pL','pR'].forEach(id=>$(id).addEventListener('change',()=>send({t:'cfg',cfg:{teams:+$('cTeams').value,purse:+$('cPurse').value,max:+$('cMax').value,os:+$('cOs').value,t:+$('cT').value,rtm:+$('cRtm').value,order:$('cOrd').value,pools:{A:$('pA').checked,L:$('pL').checked,R:$('pR').checked}}})));
 $('lbBots').onclick=()=>send({t:'bots'});
 $('lbClearBots').onclick=()=>send({t:'clearbots'});
 $('lbStart').onclick=()=>send({t:'start'});
@@ -409,7 +434,7 @@ function renderAuc(){show('vAuc');const c=S.cur,k=myT(),player=k>=0;
  // host
  $('hostOpen').classList.toggle('hide',!ME.admin);if(!ME.admin)$('hostSheet').classList.add('hide');
  if(ME.admin){$('hPause').textContent=S.pause.admin?'Resume':'Pause';$('hUndo').disabled=c.done||!c.h;$('hSold').disabled=c.done||c.lead==null;$('hUnsold').disabled=c.done;if(document.activeElement!==$('hT'))$('hT').value=String(S.cfg.t)}
- overlay();flashCheck();toastCheck();tickClock();renderChat();if(!$('sheet').classList.contains('hide')&&sheetFn)sheetFn()}
+ overlay();flashCheck();toastCheck();reactCheck();rtmCheck();tickClock();renderChat();if(!$('sheet').classList.contains('hide')&&sheetFn)sheetFn()}
 function overlay(){const o=$('over'),B=$('ovB');B.innerHTML='';
  if(S.phase!=='auction'||running()){o.classList.add('hide');return}
  o.classList.remove('hide');
@@ -420,15 +445,27 @@ function overlay(){const o=$('over'),B=$('ovB');B.innerHTML='';
  else{txt('ovT','Paused');txt('ovM',ME.admin?'':'The host paused the auction.')}
  if(ME.admin&&S.pause.admin){const b=document.createElement('button');b.className=S.pause.away.length?'ghost':'big';b.textContent='Resume';b.onclick=()=>send({t:'host',k:'pause',on:false});B.append(b)}}
 function flashCheck(){const f=S.flash;if(!f||f.id===lastFlash)return;lastFlash=f.id;if(Date.now()-got>2500)return;
+ sfx(f.sold?'sold':'unsold');
  const el=$('flash'),k=myT();el.className='flash '+(f.sold?'sold':'un');txt('flB',f.sold?(f.k===k?'Yours':'Sold'):'Unsold');txt('flP',f.sold?`${P[f.i].n} · ${T(f.k)} · ${fmt(f.pr)}`:P[f.i].n);
  el.classList.remove('hide');if(f.sold&&f.k===k){try{navigator.vibrate&&navigator.vibrate(220)}catch(e){}}setTimeout(()=>el.classList.add('hide'),1500)}
 let toT=null,toAt=0;
 setInterval(()=>{if(toAt&&Date.now()-toAt>1500){toAt=0;$('toast').classList.remove('show')}},250);
 function toastCheck(){const b=S.lastBid;if(!b||b.id===lastBidSeen)return;lastBidSeen=b.id;if(Date.now()-got>2500)return;
+ sfx('bid');
  const el=$('toast');el.style.setProperty('--c',S.teams[b.k].c);txt('toT',S.teams[b.k].n);txt('toA',fmt(b.a));el.classList.remove('show');void el.offsetWidth;el.classList.add('show');toAt=Date.now()}
+function reactCheck(){const r=S.react;if(!r||r.id===lastReact)return;lastReact=r.id;if(Date.now()-got>2500)return;
+ const d=document.createElement('div');d.className='float-r';d.style.borderColor=r.c;d.textContent=`${r.em} ${r.n}`;document.body.append(d);setTimeout(()=>d.remove(),1650)}
+function rtmCheck(){const r=S.cur&&S.cur.rtm,k=myT();
+ if(!r||r.k!==k){$('rtmBox').classList.add('hide');return}
+ txt('rtmT',P[S.cur.i].n);txt('rtmM',`Match ${fmt(S.cur.bid)} to keep this player? (${S.teams[k].rtm} RTM left)`);
+ $('rtmBox').classList.remove('hide')}
+$('rtmYes').onclick=()=>send({t:'rtm',use:true});
+$('rtmNo').onclick=()=>send({t:'rtm',use:false});
+[...$('reactBar').children].forEach(b=>b.onclick=()=>send({t:'react',em:b.dataset.e}));
 function tickClock(){if(!S||S.phase!=='auction'||!S.cur)return;const c=S.cur;
- if(!c.t||c.done||(c.endIn==null&&c.rem==null)){txt('cNum','');$('tbar').classList.add('hide');return}$('tbar').classList.remove('hide');
+ if(!c.t||c.done||(c.endIn==null&&c.rem==null)){txt('cNum','');$('tbar').classList.add('hide');lastTickSec=null;return}$('tbar').classList.remove('hide');
  const left=c.endIn!=null?Math.max(0,c.endIn-(Date.now()-got)):c.rem,s=Math.ceil(left/1000);txt('cNum',c.endIn==null?'II':s);
+ if(c.endIn!=null&&s>0&&s<=3&&s!==lastTickSec){lastTickSec=s;sfx('tick')}
  $('cNum').classList.toggle('hot',s<=3);$('tbar').classList.toggle('hot',s<=3);$('tfill').style.transform=`scaleX(${Math.min(1,left/((c.t+5)*1000))})`}
 setInterval(tickClock,200);
 function tap(b,d,msg){if(sending)return;sending=true;b.disabled=true;status('status',msg||'Sent','good');send(d);setTimeout(()=>{sending=false;b.disabled=false},450)}
@@ -458,6 +495,11 @@ $('openTeams').onclick=()=>openSheet('All teams',()=>{const box=document.createE
  S.teams.forEach((t,k)=>{if(t.gone)return;const d=document.createElement('details');d.className='team';d.open=openT.has(k);d.ontoggle=()=>{d.open?openT.add(k):openT.delete(k)};
   const s=document.createElement('summary'),a=document.createElement('b'),i=document.createElement('i'),r=document.createElement('span');i.style.background=t.c;a.append(i,document.createTextNode(t.n+(k===myT()?' (you)':'')+(t.on?'':' · offline')));r.textContent=`${fmt(t.purse)} · ${t.sq.length}`;s.append(a,r);d.append(s,sqList(t));box.append(d)});
  $('shBody').replaceChildren(box)});
+$('openLog').onclick=()=>openSheet('Auction log',()=>{const ol=document.createElement('ol');ol.className='ll';
+ const logs=S.log||[];
+ if(!logs.length)ol.append(li('No lots completed yet','',''));
+ logs.forEach(x=>{const p=P[x.i];ol.append(li(p.n,x.sold?T(x.k):'Unsold',x.sold?fmt(x.pr):'—'))});
+ $('shBody').replaceChildren(ol)});
 function openName(){if(myT()<0)return;$('nmIn').value=me().n;$('nameSheet').classList.remove('hide');setTimeout(()=>$('nmIn').focus(),50)}
 $('lbRen').onclick=openName;$('nmClose').onclick=()=>$('nameSheet').classList.add('hide');
 $('nmSave').onclick=()=>{const n=$('nmIn').value.trim();if(!n)return;send({t:'name',n});$('nameSheet').classList.add('hide')};
@@ -547,6 +589,32 @@ function renderDone(){show('vDone');$('over').classList.add('hide');const r=S.re
   d.append(ol);box.append(d)});
  $('hAgain').classList.toggle('hide',!ME.admin)}
 $('hAgain').onclick=()=>send({t:'host',k:'again'});
+$('shareChamp').onclick=async()=>{
+ if(!S||!S.res)return;
+ const top=S.res.order[0],t=S.teams[top],sc=S.res.score[top];
+ const cv=document.createElement('canvas');cv.width=1080;cv.height=1350;
+ const ctx=cv.getContext('2d');
+ ctx.fillStyle='#070c1f';ctx.fillRect(0,0,1080,1350);
+ ctx.fillStyle='#e3c06e';ctx.font='800 32px Inter,sans-serif';ctx.fillText('IPL MEGA AUCTION · CHAMPION',70,95);
+ ctx.fillStyle='#f3f5fb';ctx.font='800 66px Inter,sans-serif';ctx.fillText(t.n,70,175);
+ ctx.fillStyle='#5fd3a0';ctx.font='700 34px Inter,sans-serif';ctx.fillText(`Strongest Playing XI · ${sc} pts`,70,232);
+ ctx.fillStyle='#0e1630';ctx.fillRect(60,275,960,940);
+ (t.xi||[]).forEach((pi,j)=>{
+  const p=P[pi],y=340+j*82;
+  ctx.fillStyle='#8b93b0';ctx.font='700 28px Inter,sans-serif';ctx.fillText(String(j+1).padStart(2,'0'),95,y);
+  ctx.fillStyle='#f3f5fb';ctx.font='700 32px Inter,sans-serif';ctx.fillText(p.n,160,y);
+  ctx.fillStyle='#e3c06e';ctx.font='700 26px Inter,sans-serif';
+  const tags=[];if(t.cap===pi)tags.push('C');if(t.vc===pi)tags.push('VC');if(t.wk===pi)tags.push('WK');
+  ctx.fillText((tags.length?tags.join('/')+' · ':'')+p.r,780,y);
+ });
+ ctx.fillStyle='#8b93b0';ctx.font='600 26px Inter,sans-serif';ctx.fillText('Play free: '+location.origin,70,1285);
+ cv.toBlob(async blob=>{
+  if(!blob)return;
+  const file=new File([blob],'ipl-champion-xi.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:`${t.n} — IPL Mega Auction Champion`});return}}catch(e){}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ipl-champion-xi.png';a.click();
+ },'image/png');
+};
 
 window.__ipl={get s(){return S},get me(){return ME}};
 try{let v=localStorage.getItem('ipl-vid')||'';if(!v){v=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2));localStorage.setItem('ipl-vid',v)}fetch('/api/visit',{method:'POST',body:JSON.stringify({vid:v})}).catch(()=>{})}catch(e){}
