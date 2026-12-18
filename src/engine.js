@@ -21,7 +21,7 @@ export function newGame() {
     q: [], pos: 0, round: 1, unsold: [], cur: null,
     pause: { admin: false, away: [], by: null },
     flash: null, flashSeq: 0, lastBid: null, bidSeq: 0, lotSeq: 0,
-    nextAt: null, autoAt: null, botAt: null, say: "", res: null, chat: [], chatSeq: 0, log: [], react: null, reactSeq: 0,
+    nextAt: null, autoAt: null, botAt: null, say: "", res: null, chat: [], chatSeq: 0, log: [], react: null, reactSeq: 0, stars: {},
   };
 }
 
@@ -156,7 +156,7 @@ export class Engine {
     else q.sort((a, b) => ORD.indexOf(P[a].r) - ORD.indexOf(P[b].r) || P[b].rt - P[a].rt);
     g.teams = g.teams.filter((t) => !t.gone);
     g.teams.forEach((t, k) => { Object.assign(t, { purse: g.cfg.purse, rtm: g.cfg.rtm ?? 0, sq: [], xi: [], cap: null, vc: null, wk: null, lk: false }); if (!t.bot && g.players[t.owner]) g.players[t.owner].team = k; });
-    Object.assign(g, { phase: "auction", q, pos: 0, round: 1, unsold: [], cur: null, pause: { admin: false, away: [] }, flash: null, lastBid: null, nextAt: null, autoAt: null, botAt: null, say: "", res: null, log: [], react: null });
+    Object.assign(g, { phase: "auction", q, pos: 0, round: 1, unsold: [], cur: null, pause: { admin: false, away: [] }, flash: null, lastBid: null, nextAt: null, autoAt: null, botAt: null, say: "", res: null, log: [], react: null, stars: {} });
     this.present();
   }
   fillBots(pid) {
@@ -185,6 +185,15 @@ export class Engine {
     const g = this.g, k = this.teamOf(pid);
     if (g.phase !== "lobby" || k < 0) return;
     g.teams[k].ready = !g.teams[k].ready;
+  }
+  toggleStar(pid, pi) {
+    const g = this.g, i = +pi;
+    if (g.phase !== "auction" || !Number.isInteger(i) || i < 0 || i >= P.length) return;
+    if (!g.stars) g.stars = {};
+    const cur = new Set(g.stars[pid] || []);
+    if (cur.has(i)) cur.delete(i);
+    else cur.add(i);
+    g.stars[pid] = [...cur];
   }
   chat(pid, text) {
     const g = this.g, txt = clean(text, 140);
@@ -428,6 +437,19 @@ export class Engine {
         g.say = `Filtered remaining lots: base ≤ ${fmt(cap)} (${tail.length} left)`;
         return;
       }
+      case "staronly": {
+        if (!live) return;
+        const wanted = new Set();
+        for (const arr of Object.values(g.stars || {})) for (const x of arr) wanted.add(x);
+        if (!wanted.size) return this.io.tell(pid, "No players starred yet — star targets in Pool first.");
+        const head = g.q.slice(0, g.pos + 1);
+        const tail = g.q.slice(g.pos + 1).filter((i) => wanted.has(i));
+        for (let i = tail.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [tail[i], tail[j]] = [tail[j], tail[i]]; }
+        g.q = head.concat(tail);
+        g.unsold = g.unsold.filter((i) => wanted.has(i));
+        g.say = `★ Starred only & shuffled (${tail.length} left)`;
+        return;
+      }
       case "end":
         if (g.phase === "auction") this.finish();
         return;
@@ -601,6 +623,7 @@ export class Engine {
       pause: { admin: g.pause.admin, away: g.pause.away.slice(), by: g.pause.by || null },
       lots: { pos: g.pos, total: g.q.length, round: g.round, unsold: g.unsold.length },
       upcoming: g.phase === "auction" ? g.q.slice(g.pos + 1, g.pos + 60) : [],
+      starred: g.phase === "auction" ? [...new Set(Object.values(g.stars || {}).flat())] : [],
     };
     if (c) v.cur = { i: c.i, bid: c.bid, lead: c.lead, ps: c.ps, lot: c.lot, done: c.done, rtm: c.rtm ? { k: c.rtm.k, endIn: Math.max(0, c.rtm.endAt - now) } : null, next: c.done ? c.bid : this.nextBid(), h: c.h.length, t: g.cfg.t, endIn: c.endAt != null ? Math.max(0, c.endAt - now) : null, rem: c.rem };
     return v;
@@ -615,6 +638,7 @@ export class Engine {
       case "bots": return this.fillBots(pid);
       case "clearbots": return this.clearBots(pid);
       case "ready": return this.toggleReady(pid);
+      case "star": return this.toggleStar(pid, m.i);
       case "chat": return this.chat(pid, m.text);
       case "react": return this.react(pid, m.em);
       case "pause": return this.togglePause(pid, !!m.on);

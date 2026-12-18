@@ -274,7 +274,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 <section id="vWaitXI" class="center hide"><div style="width:100%">
  <h2 id="wxTitle">XI locked</h2><p class="mute" id="wxMsg">Waiting for the other teams.</p>
  <div class="card" style="text-align:left;margin-top:14px"><ul class="tl" id="wxTeams"></ul></div>
- <button class="ghost" id="pkEdit" style="width:100%;margin-top:12px">Edit my XI</button>
+ <div class="row2" style="margin-top:12px"><button class="ghost" id="pkChange">Change players</button><button class="ghost" id="pkEdit">Edit batting order</button></div>
  <button class="big hide" id="hRes">Show results now</button>
  <p class="mute small hide" id="hResNote">Teams that haven't locked get their best XI picked for them.</p>
 </div></section>
@@ -305,6 +305,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
   <div class="hb"><button id="hUnsold">Unsold</button><button class="pri" id="hSold">Sold</button></div>
   <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="2">2 sec (Turbo)</option><option value="3">3 sec (Blitz)</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
   <div class="hb"><select id="hFilter" aria-label="Filter remaining players"><option value="">Filter remaining players…</option><option value="50">Keep base ≤ ₹50 L</option><option value="100">Keep base ≤ ₹1 Cr</option><option value="150">Keep base ≤ ₹1.5 Cr</option></select><button id="hDraft">Auto-draft rest</button></div>
+  <div class="hb"><button id="hStarOnly" style="grid-column:1/-1;color:var(--gold)">★ Keep only starred &amp; shuffle</button></div>
  </div></div></div>
 <div class="over hide" id="rtmBox"><div class="box"><div class="meta" style="color:var(--gold)">Right to Match</div><h2 id="rtmT" style="margin:6px 0"></h2><p class="mute" id="rtmM"></p><div class="row2" style="margin-top:14px"><button class="big" id="rtmYes" style="margin-top:0">Use RTM</button><button class="ghost" id="rtmNo">Decline</button></div></div></div>
 <div class="flash hide" id="flash"><div class="fcard"><div class="gavel">🔨</div><div class="stamp" id="flB"></div><div class="fteam" id="flT"></div><p id="flP"></p></div></div>
@@ -554,6 +555,7 @@ $('hUnsold').onclick=()=>{send({t:'host',k:'unsold'});$('hostSheet').classList.a
 $('hT').onchange=()=>send({t:'host',k:'timer',t:+$('hT').value});
 $('hFilter').onchange=()=>{const v=+$('hFilter').value;if(!v)return;send({t:'host',k:'filter',maxBase:v});$('hFilter').value='';$('hostSheet').classList.add('hide')};
 $('hDraft').onclick=()=>{const b=$('hDraft');if(b.dataset.sure){send({t:'host',k:'autodraft'});$('hostSheet').classList.add('hide')}else{b.dataset.sure=1;b.textContent='Sure? Draft all';setTimeout(()=>{delete b.dataset.sure;b.textContent='Auto-draft rest'},2500)}};
+$('hStarOnly').onclick=()=>{send({t:'host',k:'staronly'});$('hostSheet').classList.add('hide')};
 $('hEnd').onclick=()=>{const b=$('hEnd');if(b.dataset.sure){send({t:'host',k:'end'})}else{b.dataset.sure=1;b.textContent='End now?';setTimeout(()=>{delete b.dataset.sure;b.textContent='End auction'},2500)}};
 
 /* ---------- sheets ---------- */
@@ -577,25 +579,28 @@ $('openLog').onclick=()=>openSheet('Auction log',()=>{const ol=document.createEl
  logs.forEach(x=>{const p=P[x.i];ol.append(li(p.n,x.sold?T(x.k):'Unsold',x.sold?fmt(x.pr):'—'))});
  $('shBody').replaceChildren(ol)});
 $('openPool').onclick=()=>openSheet('Upcoming pool & ★ targets',()=>{
- const wrap=document.createElement('div'),inp=document.createElement('input');
- inp.type='text';inp.placeholder='Search upcoming player…';inp.style.marginBottom='10px';
+ const wrap=document.createElement('div'),inp=document.createElement('input'),info=document.createElement('div');
+ inp.type='text';inp.placeholder='Search upcoming player…';inp.style.marginBottom='8px';
+ info.className='mute small';info.style.marginBottom='8px';
  const ol=document.createElement('ol');ol.className='ll';
  const drawList=()=>{
-  const q=inp.value.trim().toLowerCase(),up=S.upcoming||[];
+  const q=inp.value.trim().toLowerCase(),up=S.upcoming||[],allStar=new Set(S.starred||[]);
+  info.textContent=`Room starred: ${allStar.size} player${allStar.size===1?'':'s'} (Host can keep ★ only & shuffle)`;
   ol.innerHTML='';
   const items=up.filter(i=>!q||P[i].n.toLowerCase().includes(q)||P[i].r.toLowerCase().includes(q));
   if(!items.length){ol.append(li('No matching upcoming players','',''));return}
   items.slice(0,50).forEach(i=>{
    const p=P[i],l=document.createElement('li'),left=document.createElement('span'),btn=document.createElement('button');
+   const mine=wish.has(i),any=allStar.has(i);
    left.textContent=`${p.n} (${p.r} · ${fmt(p.b)})`;
-   btn.textContent=wish.has(i)?'★':'☆';
-   btn.style.cssText='min-height:32px;padding:0 10px;background:none;font-size:18px;color:'+(wish.has(i)?'var(--gold)':'var(--mute)');
-   btn.onclick=()=>{wish.has(i)?wish.delete(i):wish.add(i);saveWish();drawList();renderAuc()};
+   btn.textContent=mine?'★':(any?'★ room':'☆');
+   btn.style.cssText='min-height:32px;padding:0 10px;background:none;font-size:16px;color:'+(mine?'var(--gold)':any?'var(--ok)':'var(--mute)');
+   btn.onclick=()=>{mine?wish.delete(i):wish.add(i);saveWish();send({t:'star',i});drawList();renderAuc()};
    l.append(left,btn);ol.append(l);
   });
  };
  inp.oninput=drawList;drawList();
- wrap.append(inp,ol);$('shBody').replaceChildren(wrap);
+ wrap.append(inp,info,ol);$('shBody').replaceChildren(wrap);
 });
 function openName(){if(myT()<0)return;$('nmIn').value=me().n;$('nameSheet').classList.remove('hide');setTimeout(()=>$('nmIn').focus(),50)}
 $('lbRen').onclick=openName;$('nmClose').onclick=()=>$('nameSheet').classList.add('hide');
@@ -633,6 +638,7 @@ function waitXI(){show('vWaitXI');const k=myT(),t=k>=0?me():null;
  txt('wxTitle',!t?'Teams are picking':!t.sq.length?'No players bought':'XI locked');
  const n=S.teams.filter(x=>!x.gone&&!x.lk).length;txt('wxMsg',n?`Waiting for ${n} team${n>1?'s':''}.`:'Results coming up…');
  const ul=$('wxTeams');ul.innerHTML='';S.teams.forEach(x=>{if(x.gone)return;const l=document.createElement('li'),d=document.createElement('span'),nm=document.createElement('span'),s=document.createElement('span');d.className='dot';d.style.background=x.c;nm.className='nm';nm.textContent=x.n;s.className='small '+(x.lk?'':'mute');s.style.color=x.lk?'var(--ok)':'';s.textContent=x.lk?'Locked ✓':x.on?'Picking…':'Offline';l.append(d,nm,s);ul.append(l)});
+ $('pkChange').classList.toggle('hide',!t||!t.sq.length);
  $('pkEdit').classList.toggle('hide',!t||!t.sq.length);$('hRes').classList.toggle('hide',!ME.admin);$('hResNote').classList.toggle('hide',!ME.admin)}
 function drawPick(t){show('vPick');txt('pkName',t.n);const tg=target(t),ps=sel.map(i=>P[i]),os=ps.filter(p=>p.os).length,w=ps.filter(p=>p.r==='WK').length,hasWK=t.sq.some(x=>P[x.i].r==='WK');
  txt('pkNote',tg<11?`Your squad can field ${tg} under the rules.`:'11 players · at least 1 keeper · max 4 overseas');
@@ -665,6 +671,7 @@ sortable($('odList'),order=>{sel=order;keep();drawOrder(me())});
 $('odAuto').onclick=()=>{autoOrder();keep();drawOrder(me())};
 $('odBack').onclick=()=>{step='pick';drawPick(me())};
 $('odLock').onclick=()=>{if(roleWhy())return;txt('odHint','Locking…');send({t:'xi',ids:sel.slice(),cap,vc,wk,lock:true})};
+$('pkChange').onclick=()=>{step='pick';send({t:'xi',unlock:true})};
 $('pkEdit').onclick=()=>{step='order';send({t:'xi',unlock:true})};
 $('hRes').onclick=()=>{const b=$('hRes');if(b.dataset.sure){send({t:'host',k:'results'})}else{b.dataset.sure=1;b.textContent='Tap again to show results';setTimeout(()=>{delete b.dataset.sure;b.textContent='Show results now'},2500)}};
 function sortable(list,onDrop){let d=null;
