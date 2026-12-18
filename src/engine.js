@@ -97,7 +97,7 @@ export class Engine {
     g.cfg.purse = pick(c.purse, [2500, 5000, 7500, 10000, 12000], g.cfg.purse);
     g.cfg.max = pick(c.max, [5, 8, 11, 15, 18, 25], g.cfg.max);
     g.cfg.os = pick(c.os, [4, 6, 8, 99], g.cfg.os);
-    g.cfg.t = pick(c.t, [0, 3, 5, 10, 15, 20, 30], g.cfg.t);
+    g.cfg.t = pick(c.t, [0, 2, 3, 5, 10, 15, 20, 30], g.cfg.t);
     g.cfg.rtm = pick(c.rtm, [0, 1, 2], g.cfg.rtm ?? 1);
     g.cfg.teams = pick(c.teams, [2, 3, 4, 5, 6, 7, 8, 9, 10], g.cfg.teams || MAXT);
     while (this.live().length > g.cfg.teams) {
@@ -398,8 +398,18 @@ export class Engine {
         if (live && !c.done) { c.lead = null; this.hammer(); }
         return;
       case "timer":
-        if ([0, 3, 5, 10, 15, 20, 30].includes(+d.t)) { g.cfg.t = +d.t; if (live && !c.done) { this.startClock(g.cfg.t); this.checkAuto(); } }
+        if ([0, 2, 3, 5, 10, 15, 20, 30].includes(+d.t)) { g.cfg.t = +d.t; if (live && !c.done) { this.startClock(g.cfg.t); this.checkAuto(); } }
         return;
+      case "filter": {
+        const cap = +d.maxBase || 0;
+        if (!live || !(cap > 0)) return;
+        const head = g.q.slice(0, g.pos + 1);
+        const tail = g.q.slice(g.pos + 1).filter((i) => P[i].b <= cap);
+        g.q = head.concat(tail);
+        g.unsold = g.unsold.filter((i) => P[i].b <= cap);
+        g.say = `Filtered remaining lots: base ≤ ${fmt(cap)} (${tail.length} left)`;
+        return;
+      }
       case "end":
         if (g.phase === "auction") this.finish();
         return;

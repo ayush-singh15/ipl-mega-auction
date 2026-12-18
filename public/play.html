@@ -202,7 +202,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
    <label>Purse<select id="cPurse"><option value="2500">₹25 Cr</option><option value="5000">₹50 Cr</option><option value="7500">₹75 Cr</option><option value="10000">₹100 Cr</option><option value="12000">₹120 Cr</option></select></label>
    <label>Squad size<select id="cMax"><option>5</option><option>8</option><option>11</option><option>15</option><option>18</option><option>25</option></select></label>
    <label>Overseas<select id="cOs"><option value="99">No limit</option><option>4</option><option>6</option><option>8</option></select></label>
-   <label>Timer<select id="cT"><option value="0">Off</option><option value="3">3 sec (Blitz)</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select></label>
+   <label>Timer<select id="cT"><option value="0">Off</option><option value="2">2 sec (Turbo)</option><option value="3">3 sec (Blitz)</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select></label>
    <label>RTM cards<select id="cRtm"><option value="0">Off</option><option value="1">1 per team</option><option value="2">2 per team</option></select></label>
    <label style="grid-column:1/-1">Order<select id="cOrd"><option value="shuffle">Shuffle</option><option value="star">Marquee first</option><option value="sets">By role</option></select></label>
   </div>
@@ -297,7 +297,8 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
  <div class="hostbar" style="border:0;margin:0;padding:0">
   <div class="hb"><button id="hPause">Pause</button><button id="hUndo">Undo bid</button></div>
   <div class="hb"><button id="hUnsold">Unsold</button><button class="pri" id="hSold">Sold</button></div>
-  <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="3">3 sec (Blitz)</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
+  <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="2">2 sec (Turbo)</option><option value="3">3 sec (Blitz)</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
+  <div class="hb"><select id="hFilter" aria-label="Filter remaining players"><option value="">Filter remaining players…</option><option value="50">Keep base ≤ ₹50 L</option><option value="100">Keep base ≤ ₹1 Cr</option><option value="150">Keep base ≤ ₹1.5 Cr</option></select></div>
  </div></div></div>
 <div class="over hide" id="rtmBox"><div class="box"><div class="meta" style="color:var(--gold)">Right to Match</div><h2 id="rtmT" style="margin:6px 0"></h2><p class="mute" id="rtmM"></p><div class="row2" style="margin-top:14px"><button class="big" id="rtmYes" style="margin-top:0">Use RTM</button><button class="ghost" id="rtmNo">Decline</button></div></div></div>
 <div class="flash hide" id="flash"><div class="fcard"><div class="gavel">🔨</div><div class="stamp" id="flB"></div><div class="fteam" id="flT"></div><p id="flP"></p></div></div>
@@ -537,6 +538,7 @@ $('hUndo').onclick=()=>send({t:'host',k:'undo'});
 $('hSold').onclick=()=>{send({t:'host',k:'sold'});$('hostSheet').classList.add('hide')};
 $('hUnsold').onclick=()=>{send({t:'host',k:'unsold'});$('hostSheet').classList.add('hide')};
 $('hT').onchange=()=>send({t:'host',k:'timer',t:+$('hT').value});
+$('hFilter').onchange=()=>{const v=+$('hFilter').value;if(!v)return;send({t:'host',k:'filter',maxBase:v});$('hFilter').value='';$('hostSheet').classList.add('hide')};
 $('hEnd').onclick=()=>{const b=$('hEnd');if(b.dataset.sure){send({t:'host',k:'end'})}else{b.dataset.sure=1;b.textContent='End now?';setTimeout(()=>{delete b.dataset.sure;b.textContent='End auction'},2500)}};
 
 /* ---------- sheets ---------- */
