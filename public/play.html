@@ -125,10 +125,18 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .team summary>span{color:var(--gold);white-space:nowrap}
 .team summary i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle}
 
-.flash{position:fixed;inset:0;display:grid;place-items:center;background:rgba(7,12,31,.92);z-index:55;text-align:center;padding:24px}
-.flash b{display:block;font-size:56px;font-weight:800;letter-spacing:-.03em}
-.flash.sold b{color:var(--gold)}.flash.un b{color:var(--bad)}
-.flash p{font-size:18px;color:var(--mute);margin:8px 0 0}
+.flash{position:fixed;inset:0;display:grid;place-items:center;background:rgba(7,12,31,.93);z-index:55;text-align:center;padding:24px;overflow:hidden}
+.flash .fcard{position:relative;background:var(--card);border:2px solid var(--gold);border-radius:26px;padding:30px 24px;width:min(400px,92vw);box-shadow:0 24px 60px rgba(0,0,0,.6);animation:fcard-hit .55s ease both}
+.flash.un .fcard{border-color:var(--bad)}
+.flash .gavel{font-size:84px;line-height:1;display:inline-block;transform-origin:80% 80%;animation:gavel-slam .48s cubic-bezier(.2,.9,.3,1) both}
+.flash.un .gavel{display:none}
+.flash .stamp{display:inline-block;margin-top:8px;padding:6px 18px;border-radius:14px;border:3px solid var(--ok);color:var(--ok);font-size:28px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;animation:stamp-pop .32s .24s cubic-bezier(.2,1.4,.4,1) both}
+.flash.un .stamp{border-color:var(--bad);color:var(--bad)}
+.flash .fteam{font-size:26px;font-weight:800;margin-top:10px;color:var(--gold)}
+.flash p{font-size:17px;color:var(--mute);margin:8px 0 0}
+@keyframes gavel-slam{0%{transform:translate(60px,-90px) rotate(55deg) scale(1.3);opacity:0}55%{transform:translate(0,0) rotate(-18deg) scale(1.1);opacity:1}75%{transform:rotate(6deg) scale(1)}100%{transform:rotate(-8deg) scale(1)}}
+@keyframes fcard-hit{0%,45%{transform:scale(1)}55%{transform:scale(.96) translateY(6px)}75%{transform:scale(1.02)}100%{transform:scale(1)}}
+@keyframes stamp-pop{0%{transform:scale(2.2) rotate(-8deg);opacity:0}100%{transform:scale(1) rotate(-3deg);opacity:1}}
 
 /* XI */
 .pills{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
@@ -237,10 +245,11 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 </section>
 
 <section id="vPick" class="hide">
- <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="pkName"></span></span></div>
+ <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="pkName"></span></span><a class="ed" href="/" style="text-decoration:none;display:grid;place-items:center">Home</a></div>
  <h2>Pick your XI</h2>
  <p class="mute" id="pkNote" style="margin:6px 0 0;font-size:14px"></p>
  <div class="pills"><span class="pill" id="pkCount"></span><span class="pill" id="pkKeep"></span><span class="pill" id="pkOs"></span></div>
+ <button class="ghost" id="pkAuto" style="width:100%;margin-bottom:10px">Auto-pick best XI →</button>
  <div id="pkList"></div>
  <button class="big" id="pkNext">Next: batting order</button>
  <div class="status" id="pkStatus"></div>
@@ -291,7 +300,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
   <div class="hb"><select id="hT" aria-label="Timer"><option value="0">Timer off</option><option value="3">3 sec (Blitz)</option><option value="5">5 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option><option value="30">30 sec</option></select><button id="hEnd">End auction</button></div>
  </div></div></div>
 <div class="over hide" id="rtmBox"><div class="box"><div class="meta" style="color:var(--gold)">Right to Match</div><h2 id="rtmT" style="margin:6px 0"></h2><p class="mute" id="rtmM"></p><div class="row2" style="margin-top:14px"><button class="big" id="rtmYes" style="margin-top:0">Use RTM</button><button class="ghost" id="rtmNo">Decline</button></div></div></div>
-<div class="flash hide" id="flash"><div><b id="flB"></b><p id="flP"></p></div></div>
+<div class="flash hide" id="flash"><div class="fcard"><div class="gavel">🔨</div><div class="stamp" id="flB"></div><div class="fteam" id="flT"></div><p id="flP"></p></div></div>
 <div class="toast" id="toast" aria-live="assertive"><i></i><b id="toT"></b><span id="toA"></span></div>
 <div class="net hide" id="net">Reconnecting…</div>
 
@@ -321,7 +330,11 @@ function sfx(type){
   o.connect(g);g.connect(cx.destination);
   if(type==='bid'){o.type='sine';o.frequency.setValueAtTime(520,now);o.frequency.exponentialRampToValueAtTime(780,now+.08);g.gain.setValueAtTime(.14,now);g.gain.exponentialRampToValueAtTime(.001,now+.12);o.start(now);o.stop(now+.12)}
   else if(type==='tick'){o.type='triangle';o.frequency.setValueAtTime(950,now);g.gain.setValueAtTime(.08,now);g.gain.exponentialRampToValueAtTime(.001,now+.06);o.start(now);o.stop(now+.06)}
-  else if(type==='sold'){o.type='triangle';o.frequency.setValueAtTime(190,now);o.frequency.exponentialRampToValueAtTime(65,now+.18);g.gain.setValueAtTime(.32,now);g.gain.exponentialRampToValueAtTime(.001,now+.3);o.start(now);o.stop(now+.3)}
+  else if(type==='sold'){
+   o.type='triangle';o.frequency.setValueAtTime(170,now);o.frequency.exponentialRampToValueAtTime(48,now+.22);
+   g.gain.setValueAtTime(.42,now);g.gain.exponentialRampToValueAtTime(.001,now+.32);o.start(now);o.stop(now+.32);
+   [392,493.88,587.33,783.99].forEach((fr,idx)=>{const co=cx.createOscillator(),cg=cx.createGain();co.type='triangle';co.frequency.setValueAtTime(fr,now+.12);co.connect(cg);cg.connect(cx.destination);cg.gain.setValueAtTime(.07,now+.12);cg.gain.exponentialRampToValueAtTime(.001,now+.55);co.start(now+.12);co.stop(now+.56)});
+  }
   else if(type==='unsold'){o.type='sawtooth';o.frequency.setValueAtTime(240,now);o.frequency.exponentialRampToValueAtTime(120,now+.2);g.gain.setValueAtTime(.12,now);g.gain.exponentialRampToValueAtTime(.001,now+.22);o.start(now);o.stop(now+.22)}
  }catch(e){}
 }
@@ -483,8 +496,12 @@ function overlay(){const o=$('over'),B=$('ovB');B.innerHTML='';
  if(ME.admin&&S.pause.admin){const b=document.createElement('button');b.className=S.pause.away.length?'ghost':'big';b.textContent='Resume';b.onclick=()=>send({t:'host',k:'pause',on:false});B.append(b)}}
 function flashCheck(){const f=S.flash;if(!f||f.id===lastFlash)return;lastFlash=f.id;if(Date.now()-got>2500)return;
  sfx(f.sold?'sold':'unsold');
- const el=$('flash'),k=myT();el.className='flash '+(f.sold?'sold':'un');txt('flB',f.sold?(f.k===k?'Yours':'Sold'):'Unsold');txt('flP',f.sold?`${P[f.i].n} · ${T(f.k)} · ${fmt(f.pr)}`:P[f.i].n);
- el.classList.remove('hide');if(f.sold&&f.k===k){try{navigator.vibrate&&navigator.vibrate(220)}catch(e){}}setTimeout(()=>el.classList.add('hide'),1500)}
+ const el=$('flash'),k=myT();el.className='flash '+(f.sold?'sold':'un');
+ txt('flB',f.sold?(f.k===k?'SOLD TO YOU!':'SOLD!'):'UNSOLD');
+ txt('flT',f.sold?T(f.k):'');
+ $('flT').style.color=f.sold?(S.teams[f.k]?.c||'var(--gold)'):'';
+ txt('flP',f.sold?`${P[f.i].n} · ${fmt(f.pr)}`:P[f.i].n);
+ el.classList.remove('hide');if(f.sold&&f.k===k){try{navigator.vibrate&&navigator.vibrate([120,40,180])}catch(e){}}setTimeout(()=>el.classList.add('hide'),1750)}
 let toT=null,toAt=0;
 setInterval(()=>{if(toAt&&Date.now()-toAt>1500){toAt=0;$('toast').classList.remove('show')}},250);
 function toastCheck(){const b=S.lastBid;if(!b||b.id===lastBidSeen)return;lastBidSeen=b.id;if(Date.now()-got>2500)return;
@@ -589,6 +606,10 @@ function drawPick(t){show('vPick');txt('pkName',t.n);const tg=target(t),ps=sel.m
    txt('pkStatus','');keep();drawPick(t)};box.append(b)});
  $('pkNext').disabled=!pickOK(t)}
 $('pkNext').onclick=()=>{const t=me();if(!pickOK(t))return;autoOrder();step='order';keep();drawOrder(t)};
+$('pkAuto').onclick=()=>{const t=me();if(!t)return;const tg=target(t),pool=t.sq.map(x=>P[x.i]).sort((a,b)=>b.rt-a.rt),pick=[];let os=0;
+ const wkP=pool.find(p=>p.r==='WK');if(wkP){pick.push(wkP);if(wkP.os)os++}
+ for(const p of pool){if(pick.length>=tg)break;if(pick.includes(p)||(p.os&&os>=4))continue;pick.push(p);if(p.os)os++}
+ sel=pick.map(p=>p.i);autoOrder();fixRoles();if(!cap&&sel.length)cap=sel[0];if(!vc&&sel.length>1)vc=sel[1];if(!wk&&wkP)wk=wkP.i;step='order';keep();drawOrder(t)};
 function autoOrder(){const w={BAT:0,WK:1,AR:2,BOWL:3};sel.sort((a,b)=>w[P[a].r]-w[P[b].r])}
 function drawOrder(t){if(dragging)return;show('vOrder');txt('odName',t.n);fixRoles();const multi=sel.filter(i=>P[i].r==='WK').length>1,ol=$('odList');ol.innerHTML='';
  sel.forEach((i,j)=>{const p=P[i],l=document.createElement('li');l.dataset.i=i;
