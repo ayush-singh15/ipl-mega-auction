@@ -220,7 +220,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 </section>
 
 <section id="vAuc" class="hide">
- <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="aName"></span></span><button class="ed" id="bBgm" aria-label="Toggle music">🎵</button><button class="ed" id="bMute" aria-label="Toggle sound">🔊</button><span class="purse" id="aPurse"></span></div>
+ <div class="bar"><img src="/icon-64.png" alt=""><span class="tn"><i></i><span id="aName"></span></span><button class="ed" id="bPause" aria-label="Pause auction">⏸</button><button class="ed" id="bBgm" aria-label="Toggle music">🎵</button><button class="ed" id="bMute" aria-label="Toggle sound">🔊</button><span class="purse" id="aPurse"></span></div>
  <div class="card">
   <div class="meta" id="pMeta"></div>
   <h1 class="pname" id="pName"></h1>
@@ -482,6 +482,7 @@ function renderAuc(){show('vAuc');const c=S.cur,k=myT(),player=k>=0;
   let st='in',lab='In';if(c.lead===j){st='lead';lab='Leading'}else if(c.ps.includes(j)){st='ps';lab='Passed'}else if(!room(t)||t.purse<c.next){st='out';lab='Out'}
   s.className=st;e.textContent=`${fmt(t.purse)} · ${t.sq.length}/${S.cfg.max} · ${lab}`;s.append(i,b,e);W.append(s)});
  // host
+ $('bPause').classList.toggle('hide',!player&&!ME.admin);
  $('hostOpen').classList.toggle('hide',!ME.admin);if(!ME.admin)$('hostSheet').classList.add('hide');
  if(ME.admin){$('hPause').textContent=S.pause.admin?'Resume':'Pause';$('hUndo').disabled=c.done||!c.h;$('hSold').disabled=c.done||c.lead==null;$('hUnsold').disabled=c.done;if(document.activeElement!==$('hT'))$('hT').value=String(S.cfg.t)}
  overlay();flashCheck();toastCheck();reactCheck();rtmCheck();tickClock();renderChat();if(!$('sheet').classList.contains('hide')&&sheetFn)sheetFn()}
@@ -492,8 +493,8 @@ function overlay(){const o=$('over'),B=$('ovB');B.innerHTML='';
   if(ME.admin)S.pause.away.forEach(k=>{const b=document.createElement('button');b.className='big';b.textContent=`Remove ${T(k)} and continue`;b.onclick=()=>{b.disabled=true;send({t:'host',k:'kick',team:k})};B.append(b);
    const n=document.createElement('p');n.className='mute small';n.textContent=`Their ${S.teams[k].sq.length} players go back into the auction.`;B.append(n)});
   if(ME.admin&&S.pause.admin){}}
- else{txt('ovT','Paused');txt('ovM',ME.admin?'':'The host paused the auction.')}
- if(ME.admin&&S.pause.admin){const b=document.createElement('button');b.className=S.pause.away.length?'ghost':'big';b.textContent='Resume';b.onclick=()=>send({t:'host',k:'pause',on:false});B.append(b)}}
+ else{txt('ovT','Paused');txt('ovM',S.pause.by?`Paused by ${S.pause.by}.`:(ME.admin?'':'The auction is paused.'))}
+ if((ME.admin||myT()>=0)&&S.pause.admin){const b=document.createElement('button');b.className=S.pause.away.length?'ghost':'big';b.textContent='Resume';b.onclick=()=>send({t:'pause',on:false});B.append(b)}}
 function flashCheck(){const f=S.flash;if(!f||f.id===lastFlash)return;lastFlash=f.id;if(Date.now()-got>2500)return;
  sfx(f.sold?'sold':'unsold');
  const el=$('flash'),k=myT();el.className='flash '+(f.sold?'sold':'un');
@@ -530,7 +531,8 @@ $('bCust').onclick=()=>{const v=parseFloat($('cAmt').value);if(!(v>0)){status('s
  $('cAmt').value='';$('custRow').classList.add('hide');tap($('bCust'),{t:'bid',m:'abs',a,lot:S.cur.lot},`Bid ${fmt(a)}…`)};
 $('bPass').onclick=()=>{const on=!S.cur.ps.includes(myT());tap($('bPass'),{t:'pass',on,lot:S.cur.lot},on?'Passed':'Back in')};
 $('hostOpen').onclick=()=>$('hostSheet').classList.remove('hide');$('hostClose').onclick=()=>$('hostSheet').classList.add('hide');$('hostSheet').onclick=e=>{if(e.target===$('hostSheet'))$('hostSheet').classList.add('hide')};
-$('hPause').onclick=()=>{send({t:'host',k:'pause',on:!S.pause.admin});$('hostSheet').classList.add('hide')};
+$('bPause').onclick=()=>send({t:'pause',on:!(S&&S.pause&&S.pause.admin)});
+$('hPause').onclick=()=>{send({t:'pause',on:!S.pause.admin});$('hostSheet').classList.add('hide')};
 $('hUndo').onclick=()=>send({t:'host',k:'undo'});
 $('hSold').onclick=()=>{send({t:'host',k:'sold'});$('hostSheet').classList.add('hide')};
 $('hUnsold').onclick=()=>{send({t:'host',k:'unsold'});$('hostSheet').classList.add('hide')};

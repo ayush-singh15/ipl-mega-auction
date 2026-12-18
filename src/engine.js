@@ -19,7 +19,7 @@ export function newGame() {
     phase: "lobby", admin: null, players: {}, teams: [],
     cfg: { purse: 12000, max: 11, os: 99, t: 10, teams: 10, rtm: 1, pools: { A: true, L: true, R: true }, order: "shuffle" },
     q: [], pos: 0, round: 1, unsold: [], cur: null,
-    pause: { admin: false, away: [] },
+    pause: { admin: false, away: [], by: null },
     flash: null, flashSeq: 0, lastBid: null, bidSeq: 0, lotSeq: 0,
     nextAt: null, autoAt: null, botAt: null, say: "", res: null, chat: [], chatSeq: 0, log: [], react: null, reactSeq: 0,
   };
@@ -367,16 +367,26 @@ export class Engine {
   }
 
   /* ---------- host controls ---------- */
+  togglePause(pid, on) {
+    const g = this.g, k = this.teamOf(pid);
+    if (g.phase !== "auction" || (!this.isAdmin(pid) && k < 0)) return;
+    if (on && !g.pause.admin) {
+      this.freeze();
+      g.pause.admin = true;
+      g.pause.by = k >= 0 ? g.teams[k].n : "Host";
+    } else if (!on && g.pause.admin) {
+      g.pause.admin = false;
+      g.pause.by = null;
+      this.resume();
+    }
+  }
   host(pid, d) {
     const g = this.g;
     if (!this.isAdmin(pid)) return;
     const c = g.cur, live = g.phase === "auction" && c;
     switch (d.k) {
       case "pause":
-        if (g.phase !== "auction") return;
-        if (d.on && !g.pause.admin) { this.freeze(); g.pause.admin = true; }
-        else if (!d.on && g.pause.admin) { g.pause.admin = false; this.resume(); }
-        return;
+        return this.togglePause(pid, !!d.on);
       case "undo":
         if (!live || c.done || !c.h.length) return;
         [c.bid, c.lead] = c.h.pop(); c.ps = c.ps.filter((x) => !g.teams[x]?.bot); this.startClock(g.cfg.t); this.checkAuto(); this.scheduleBot(); g.say = "Bid undone";
@@ -535,7 +545,7 @@ export class Engine {
       admin: g.players[g.admin]?.uid || null,
       teams: g.teams.map((t) => ({ n: t.n, c: t.c, bot: !!t.bot, rtm: t.rtm ?? 0, uid: g.players[t.owner]?.uid || null, on: !!t.bot || this.io.online(t.owner), purse: t.purse, sq: t.sq, xi: t.xi, cap: t.cap, vc: t.vc, wk: t.wk, lk: t.lk, gone: t.gone, auto: !!t.auto })),
       watchers: Object.keys(g.players).filter((pid) => this.teamOf(pid) < 0 && this.io.online(pid)).length,
-      pause: { admin: g.pause.admin, away: g.pause.away.slice() },
+      pause: { admin: g.pause.admin, away: g.pause.away.slice(), by: g.pause.by || null },
       lots: { pos: g.pos, total: g.q.length, round: g.round, unsold: g.unsold.length },
     };
     if (c) v.cur = { i: c.i, bid: c.bid, lead: c.lead, ps: c.ps, lot: c.lot, done: c.done, rtm: c.rtm ? { k: c.rtm.k, endIn: Math.max(0, c.rtm.endAt - now) } : null, next: c.done ? c.bid : this.nextBid(), h: c.h.length, t: g.cfg.t, endIn: c.endAt != null ? Math.max(0, c.endAt - now) : null, rem: c.rem };
@@ -552,6 +562,7 @@ export class Engine {
       case "clearbots": return this.clearBots(pid);
       case "chat": return this.chat(pid, m.text);
       case "react": return this.react(pid, m.em);
+      case "pause": return this.togglePause(pid, !!m.on);
       case "rtm": return this.rtmReply(pid, !!m.use);
       case "sim": return this.requestSim(pid);
       case "start": return this.start(pid);
