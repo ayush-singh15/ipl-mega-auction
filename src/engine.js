@@ -469,7 +469,7 @@ export class Engine {
     const score = g.teams.map((t) => Math.round((t.xi.reduce((s, i) => s + P[i].rt, 0) / 11) * 10) / 10);
     const spent = (k) => g.cfg.purse - g.teams[k].purse;
     const order = this.live().sort((a, b) => score[b] - score[a] || spent(b) - spent(a));
-    g.res = { order, score };
+    g.res = { order, score, aiPending: true, ai: false, reason: "", analysis: {} };
     g.phase = "done";
   }
 

@@ -3,6 +3,7 @@
 // while a singleton Hub Durable Object tracks live players, public matchmaking, and site traffic.
 import { DurableObject } from "cloudflare:workers";
 import { Engine, newGame } from "./engine.js";
+import { P } from "./players.js";
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ";
 const ROOM_TTL_MS = 3 * 24 * 60 * 60 * 1000;
@@ -111,6 +112,77 @@ export default {
   },
 };
 
+async function analyzeWithGemini(env, g) {
+  if (!env.GEMINI_API_KEY) return null;
+  const teams = g.teams
+    .map((t, k) => {
+      if (t.gone) return null;
+      const xi = (t.xi || []).map((pi, idx) => {
+        const p = P[pi];
+        const tags = [];
+        if (t.cap === pi) tags.push("C");
+        if (t.vc === pi) tags.push("VC");
+        if (t.wk === pi) tags.push("WK");
+        return `${idx + 1}. ${p.n} (${p.r}${p.os ? ", OS" : ""}${tags.length ? ", " + tags.join("/") : ""})`;
+      });
+      return { teamIndex: k, name: t.n, players: xi };
+    })
+    .filter(Boolean);
+  if (teams.length < 2) return null;
+
+  const prompt = [
+    "You are an expert IPL cricket analyst.",
+    "Evaluate these IPL auction Playing XIs based on players' CURRENT FORM and RECENT PERFORMANCE in IPL, international cricket, and domestic cricket, plus overall squad balance (batting depth, pace/spin attack, death bowling, wicketkeeping, leadership).",
+    "Rank ALL teams from strongest (#1) to weakest, give each a score out of 100 (e.g. 92.4), write concise strengths and weaknesses for EVERY team, and explain why the #1 team is the Champion.",
+    "Teams:",
+    JSON.stringify(teams),
+    'Respond ONLY with JSON matching: {"winnerReason":"...","ranking":[{"teamIndex":0,"score":92.4,"strengths":"...","weaknesses":"..."}]}',
+  ].join("\n");
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      signal: AbortSignal.timeout(12000),
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+      }),
+    }
+  );
+  if (!res.ok) return null;
+  const data = await res.json();
+  const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!txt) return null;
+  const parsed = JSON.parse(txt);
+  if (!Array.isArray(parsed?.ranking)) return null;
+
+  const validIdx = new Set(teams.map((t) => t.teamIndex));
+  const seen = new Set();
+  const order = [];
+  const score = g.res.score.slice();
+  const analysis = {};
+  for (const item of parsed.ranking) {
+    const k = Number(item.teamIndex);
+    if (!validIdx.has(k) || seen.has(k)) continue;
+    seen.add(k);
+    order.push(k);
+    if (Number.isFinite(Number(item.score))) score[k] = Math.round(Number(item.score) * 10) / 10;
+    analysis[k] = {
+      strengths: String(item.strengths || "").slice(0, 220),
+      weaknesses: String(item.weaknesses || "").slice(0, 220),
+    };
+  }
+  for (const k of g.res.order) if (!seen.has(k)) order.push(k);
+  return {
+    order,
+    score,
+    reason: String(parsed.winnerReason || "").slice(0, 360),
+    analysis,
+  };
+}
+
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -126,6 +198,7 @@ export class Room extends DurableObject {
     this.lastAlarm = 0;
     this.lastHubCount = -1;
     this.lastHubPhase = null;
+    this.aiRunning = false;
   }
 
   engine() {
@@ -276,6 +349,25 @@ export class Room extends DurableObject {
     if (changed || Math.abs(nextAlarm - this.lastAlarm) > 1000) {
       this.lastAlarm = nextAlarm;
       await this.ctx.storage.setAlarm(nextAlarm);
+    }
+    if (this.g.phase === "done" && this.g.res?.aiPending && !this.aiRunning) {
+      this.aiRunning = true;
+      this.ctx.waitUntil(this.runGeminiAnalysis());
+    }
+  }
+
+  async runGeminiAnalysis() {
+    try {
+      const ai = await analyzeWithGemini(this.env, this.g).catch(() => null);
+      if (!this.g || this.g.phase !== "done" || !this.g.res) return;
+      if (ai) {
+        this.g.res = { ...this.g.res, ...ai, ai: true, aiPending: false };
+      } else {
+        this.g.res = { ...this.g.res, aiPending: false };
+      }
+      await this.commit(this.engine(), true, true);
+    } finally {
+      this.aiRunning = false;
     }
   }
 

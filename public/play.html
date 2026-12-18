@@ -266,7 +266,7 @@ h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 
 <section id="vDone" class="hide">
  <img class="logo" src="/logo.jpg" alt="IPL Mega Auction" style="width:96px;height:96px;margin-top:8px">
- <div class="card champ"><div class="meta">Champion</div><h2 id="champ" style="font-size:28px;margin-top:4px"></h2><div id="champSub" style="font-size:14px;font-weight:600"></div></div>
+ <div class="card champ"><div class="meta">Champion</div><h2 id="champ" style="font-size:28px;margin-top:4px"></h2><div id="champSub" style="font-size:14px;font-weight:600"></div><p id="champWhy" style="margin:8px 0 0;font-size:13.5px;line-height:1.4;color:#2b2006"></p></div>
  <button class="big" id="shareChamp" style="margin-top:12px">Share Champion Card (PNG)</button>
  <div class="card sect"><div class="meta" style="margin-bottom:4px">Standings</div><div id="stand"></div></div>
  <button class="big hide" id="hAgain">New auction with same teams</button>
@@ -580,10 +580,18 @@ function sortable(list,onDrop){let d=null;
 
 /* ---------- results ---------- */
 function renderDone(){show('vDone');$('over').classList.add('hide');const r=S.res;if(!r)return;const top=r.order[0];
- txt('champ',T(top));txt('champSub',`Strongest Playing XI · ${r.score[top]}`);
+ txt('champ',T(top));txt('champSub',`Strongest Playing XI · ${r.score[top]}`+(r.ai?' · AI Form Rated':''));
+ txt('champWhy',r.aiPending?'Analyzing recent IPL, international & domestic form…':(r.reason||''));
  const box=$('stand');box.innerHTML='';
- r.order.forEach((k,n)=>{const t=S.teams[k],d=document.createElement('details');d.className='team';if(k===myT())d.open=true;
+ r.order.forEach((k,n)=>{const t=S.teams[k],d=document.createElement('details');d.className='team';if(k===myT()||n===0)d.open=true;
   const s=document.createElement('summary'),a=document.createElement('b'),i=document.createElement('i'),rr=document.createElement('span');i.style.background=t.c;a.append(i,document.createTextNode(`${n+1}. ${t.n}`+(k===myT()?' (you)':'')));rr.textContent=String(r.score[k]);s.append(a,rr);d.append(s);
+  const an=(r.analysis||{})[k];
+  if(an&&(an.strengths||an.weaknesses)){
+   const box2=document.createElement('div');box2.style.cssText='font-size:13px;margin:4px 0 8px;display:grid;gap:4px';
+   if(an.strengths){const p=document.createElement('div');p.style.color='var(--ok)';p.textContent='Strengths: '+an.strengths;box2.append(p)}
+   if(an.weaknesses){const p=document.createElement('div');p.style.color='var(--bad)';p.textContent='Weaknesses: '+an.weaknesses;box2.append(p)}
+   d.append(box2);
+  }
   const ol=document.createElement('ol');ol.className='ll';t.xi.forEach((pi,j)=>{const p=P[pi],l=li(`${j+1}. ${p.n}`,p.r,String(p.rt));[['C',t.cap],['VC',t.vc],['WK',t.wk]].forEach(([lab,v])=>{if(v===pi){const b=document.createElement('span');b.className='tg';b.textContent=lab;l.firstChild.append(b)}});ol.append(l)});
   if(!t.xi.length)ol.append(li('No XI','',''));if(t.auto){const n2=document.createElement('p');n2.className='mute small';n2.textContent='XI picked automatically';d.append(n2)}
   d.append(ol);box.append(d)});
